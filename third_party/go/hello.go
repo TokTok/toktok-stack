@@ -3,17 +3,20 @@ package main
 import (
 	"fmt"
 
-	"github.com/streamrail/concurrent-map"
+	"golang.org/x/sync/errgroup"
 )
 
 func Hello() string {
-	m := cmap.New()
-	m.Set("key", "Hello, world")
-	value, ok := m.Get("key")
-	if !ok {
-		return "error: can't find key"
+	var g errgroup.Group
+	var greeting string
+	g.Go(func() error {
+		greeting = "Hello, world"
+		return nil
+	})
+	if err := g.Wait(); err != nil {
+		return "error: " + err.Error()
 	}
-	return value.(string)
+	return greeting
 }
 
 func main() {

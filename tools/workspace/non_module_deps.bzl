@@ -1,10 +1,9 @@
-load("//tools/workspace:github.bzl", "github_archive", "new_github_archive")
-load("//tools/workspace:python.bzl", "python_repository")
 load("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
 load("@bazel_tools//tools/build_defs/repo:local.bzl", "new_local_repository")
-load("@bazel_gazelle//:deps.bzl", "go_repository")
-load("@rules_nixpkgs_core//:nixpkgs.bzl", "nixpkgs_package")
 load("@rules_haskell//haskell:nixpkgs.bzl", "haskell_register_ghc_nixpkgs")
+load("@rules_nixpkgs_core//:nixpkgs.bzl", "nixpkgs_package")
+load("//tools/workspace:github.bzl", "github_archive", "new_github_archive")
+load("//tools/workspace:python.bzl", "python_repository")
 
 def _non_module_deps_impl(ctx):
     haskell_register_ghc_nixpkgs(
@@ -109,64 +108,21 @@ def _non_module_deps_impl(ctx):
     nixpkgs_package(
         name = "haskellPackages.hspec-discover",
         build_file = "//third_party/haskell:hspec-discover.BUILD",
+        nix_file_content = """
+            let pkgs = import <nixpkgs> {}; in
+            pkgs.haskell.lib.compose.justStaticExecutables pkgs.haskellPackages.hspec-discover
+        """,
         repository = "@nixpkgs",
     )
 
     nixpkgs_package(
         name = "haskellPackages.c2hs",
         build_file = "//third_party/haskell:c2hs.BUILD",
+        nix_file_content = """
+            let pkgs = import <nixpkgs> {}; in
+            pkgs.haskell.lib.compose.justStaticExecutables pkgs.haskellPackages.c2hs
+        """,
         repository = "@nixpkgs",
-    )
-
-    # Go packages
-    # =========================================================
-
-    # https://github.com/things-go/go-socks5
-    go_repository(
-        name = "com_github_things_go_go_socks5",
-        commit = "ebe069a7b637b8a57b5586c31dca909bf35521e7",
-        importpath = "github.com/things-go/go-socks5",
-    )
-
-    # https://github.com/gorilla/websocket
-    go_repository(
-        name = "com_github_gorilla_websocket",
-        commit = "5e002381133d322c5f1305d171f3bdd07decf229",
-        importpath = "github.com/gorilla/websocket",
-    )
-
-    go_repository(
-        name = "org_golang_x_net",
-        commit = "7d3dbb06ceb45c3180f4f446cd635e6b59a0b9c2",
-        importpath = "golang.org/x/net",
-    )
-
-    # https://github.com/streamrail/concurrent-map
-    go_repository(
-        name = "com_github_streamrail_concurrent_map",
-        commit = "8bf1e9bacbf65b10c81d0f4314cf2b1ebef728b5",
-        importpath = "github.com/streamrail/concurrent-map",
-    )
-
-    # https://github.com/petermattis/goid
-    go_repository(
-        name = "com_github_petermattis_goid",
-        commit = "66cb2e6d7274e9d57368662b1e3dd92eeb21492b",
-        importpath = "github.com/petermattis/goid",
-    )
-
-    # https://github.com/sasha-s/go-deadlock
-    go_repository(
-        name = "com_github_sasha_s_go_deadlock",
-        commit = "464d34347a399b840a4f963cc96dfc993ccf8c62",
-        importpath = "github.com/sasha-s/go-deadlock",
-    )
-
-    # https://github.com/kardianos/osext
-    go_repository(
-        name = "com_github_kardianos_osext",
-        commit = "2bc1f35cddc0cc527b4bc3dce8578fc2a6c11384",
-        importpath = "github.com/kardianos/osext",
     )
 
     # Python
@@ -248,13 +204,12 @@ def _non_module_deps_impl(ctx):
     # C/C++ dependencies
     # =========================================================
 
-    # https://github.com/jedisct1/libsodium/releases
-    http_archive(
+    # https://github.com/jedisct1/libsodium/tree/stable
+    new_github_archive(
         name = "libsodium",
-        build_file = "//third_party:libsodium.BUILD",
-        sha256 = "9e4285c7a419e82dedb0be63a72eea357d6943bc3e28e6735bf600dd4883feaf",
-        strip_prefix = "libsodium-1.0.21",
-        urls = ["https://github.com/jedisct1/libsodium/releases/download/1.0.21-RELEASE/libsodium-1.0.21.tar.gz"],
+        integrity = "sha256-6lBZFumnoIC2PIOswlwlAAr1va1C8wwvMMt++85VqXU=",
+        repo = "jedisct1/libsodium",
+        version = "0a5f2423db76c6fd323c5496b8635bf84b3cf040",
     )
 
     # https://ftp.gnu.org/pub/gnu/ncurses
@@ -342,14 +297,6 @@ def _non_module_deps_impl(ctx):
         version = "8f013418c2ee71f7aaa81b1699e48d9d3c22dd9b",
     )
 
-    http_archive(
-        name = "libidn2",
-        build_file = "//third_party:libidn2.BUILD",
-        sha256 = "e1cb1db3d2e249a6a3eb6f0946777c2e892d5c5dc7bd91c74394fc3a01cab8b5",
-        strip_prefix = "libidn2-2.3.0",
-        urls = ["https://ftp.gnu.org/gnu/libidn/libidn2-2.3.0.tar.gz"],
-    )
-
     # https://github.com/fukuchi/libqrencode
     new_github_archive(
         name = "libqrencode",
@@ -396,14 +343,6 @@ def _non_module_deps_impl(ctx):
         repo = "xiph/opus",
         sha256 = "c26f6200778c844cf5211f0d2dbaafadce3f20e9e8efe7495e01aaa9987c5b13",
         version = "v1.5.2",
-    )
-
-    http_archive(
-        name = "pthread_w32",
-        build_file = "//third_party:pthread_w32.BUILD",
-        sha256 = "e6aca7aea8de33d9c8580bcb3a0ea3ec0a7ace4ba3f4e263ac7c7b66bc95fb4d",
-        strip_prefix = "pthreads-w32-2-9-1-release",
-        urls = ["https://sourceware.org/pub/pthreads-win32/pthreads-w32-2-9-1-release.tar.gz"],
     )
 
     new_local_repository(
@@ -476,6 +415,107 @@ cc_library(
         repo = "tcltk/tcl",
         sha256 = "cb79bf805a7ee1227106167ab398017e5a4199eeb1eb3da24d5e70f8a3614614",
         version = "a18a9d248b4794c7a0c70698c2575bc78d3c1ae4",
+    )
+
+    # A JDK with AWT's X11 libraries, to run desktop apps: the build's is headless.
+    nixpkgs_package(
+        name = "jdk21",
+        attribute_path = "jdk21",
+        build_file_content = """
+package(default_visibility = ["//visibility:public"])
+filegroup(name = "java", srcs = ["bin/java"])
+""",
+        repository = "@nixpkgs",
+    )
+
+    # OpenGL for desktop apps on hosts without a system libGL.
+    nixpkgs_package(
+        name = "libgl",
+        attribute_path = "libGL",
+        build_file_content = """
+package(default_visibility = ["//visibility:public"])
+filegroup(name = "libGL", srcs = ["lib/libGL.so.1"])
+""",
+        repository = "@nixpkgs",
+    )
+
+    # Software OpenGL (llvmpipe) and Xvfb for headless UI tests.
+    # Built minimal (llvmpipe-only, no Vulkan/OpenCL/GPU drivers) against
+    # rustc.llvmPackages so /nix/store shares a single LLVM instead of pulling
+    # a second libLLVM closure (~578 MB) plus unused GPU drivers (~262 MB).
+    nixpkgs_package(
+        name = "mesa",
+        build_file_content = """
+package(default_visibility = ["//visibility:public"])
+filegroup(name = "egl_vendor", srcs = ["share/glvnd/egl_vendor.d/50_mesa.json"])
+""",
+        nix_file_content = """
+let
+  pkgs = import <nixpkgs> {};
+in
+((pkgs.mesa.override {
+  llvmPackages = pkgs.rustc.llvmPackages;
+  galliumDrivers = [ "llvmpipe" ];
+  vulkanDrivers = [ ];
+  vulkanLayers = [ ];
+  eglPlatforms = [ "x11" ];
+  enablePatentEncumberedCodecs = false;
+  withValgrind = false;
+}).overrideAttrs (old: {
+  outputs = [ "out" ];
+  separateDebugInfo = false;
+  buildInputs = builtins.filter (
+    p:
+    let
+      name = pkgs.lib.toLower (p.pname or p.name or "");
+    in
+    !(builtins.elem name [
+      "libva"
+      "libva-minimal"
+      "mesa-libclc"
+      "spirv-llvm-translator"
+    ])
+  ) old.buildInputs;
+  mesonFlags =
+    (builtins.filter (
+      f:
+      !(pkgs.lib.hasPrefix "-Dgallium-rusticl" f)
+      && !(pkgs.lib.hasPrefix "-Dteflon" f)
+      && !(pkgs.lib.hasPrefix "-Dtools=" f)
+      && !(pkgs.lib.hasPrefix "-Dinstall-mesa-clc" f)
+      && !(pkgs.lib.hasPrefix "-Dinstall-precomp-compiler" f)
+      && !(pkgs.lib.hasPrefix "-Dintel-rt" f)
+    ) old.mesonFlags)
+    ++ [
+      "-Dgallium-rusticl=false"
+      "-Dgallium-va=disabled"
+      "-Dteflon=false"
+      "-Dintel-rt=disabled"
+    ];
+  postInstall = "";
+  postFixup = ''
+    for js in $out/share/glvnd/egl_vendor.d/*.json; do
+      substituteInPlace "$js" --replace-fail '"libEGL_' '"'"$out/lib/libEGL_"
+    done
+    rm -f $out/lib/pkgconfig/dri.pc
+    for header in ${toString pkgs.mesa-gl-headers.headers}; do
+      rm -f $out/$header
+    done
+    find $out -type d -empty -delete
+  '';
+}))
+""",
+        repository = "@nixpkgs",
+    )
+
+    nixpkgs_package(
+        name = "xvfb",
+        attribute_path = "xvfb",
+        build_file_content = """
+package(default_visibility = ["//visibility:public"])
+filegroup(name = "bin", srcs = ["bin/Xvfb"])
+""",
+        repository = "@nixpkgs",
     )
 
     nixpkgs_package(
@@ -555,17 +595,15 @@ filegroup(name = "bin", srcs = ["bin/yasm"])
         repository = "@nixpkgs",
     )
 
-    nixpkgs_package(
-        name = "pcre.out",
-        attribute_path = "pcre.out",
-        repository = "@nixpkgs",
-    )
-
-    nixpkgs_package(
+    http_archive(
         name = "pcre",
-        attribute_path = "pcre.dev",
         build_file = "//third_party:pcre.BUILD",
-        repository = "@nixpkgs",
+        sha256 = "4dae6fdcd2bb0bb6c37b5f97c33c2be954da743985369cddac3546e3218bffb8",
+        strip_prefix = "pcre-8.45",
+        urls = [
+            "https://ftp.exim.org/pub/pcre/pcre-8.45.tar.bz2",
+            "https://downloads.sourceforge.net/project/pcre/pcre/8.45/pcre-8.45.tar.bz2",
+        ],
     )
 
     nixpkgs_package(
@@ -596,66 +634,66 @@ filegroup(name = "bin", srcs = ["bin/yasm"])
 
     nixpkgs_package(
         name = "x11.out",
-        attribute_path = "xorg.libX11.out",
+        attribute_path = "libx11.out",
         repository = "@nixpkgs",
     )
 
     nixpkgs_package(
         name = "x11",
-        attribute_path = "xorg.libX11.dev",
+        attribute_path = "libx11.dev",
         build_file = "//third_party:x11.BUILD",
         repository = "@nixpkgs",
     )
 
     nixpkgs_package(
         name = "xcb.out",
-        attribute_path = "xorg.libxcb.out",
+        attribute_path = "libxcb.out",
         repository = "@nixpkgs",
     )
 
     nixpkgs_package(
         name = "xcb",
-        attribute_path = "xorg.libxcb.dev",
+        attribute_path = "libxcb.dev",
         build_file = "//third_party:xcb.BUILD",
         repository = "@nixpkgs",
     )
 
     nixpkgs_package(
         name = "xext.out",
-        attribute_path = "xorg.libXext.out",
+        attribute_path = "libxext.out",
         repository = "@nixpkgs",
     )
 
     nixpkgs_package(
         name = "xext",
-        attribute_path = "xorg.libXext.dev",
+        attribute_path = "libxext.dev",
         build_file = "//third_party:xext.BUILD",
         repository = "@nixpkgs",
     )
 
     nixpkgs_package(
         name = "xxf86vm.out",
-        attribute_path = "xorg.libXxf86vm.out",
+        attribute_path = "libxxf86vm.out",
         repository = "@nixpkgs",
     )
 
     nixpkgs_package(
         name = "xxf86vm",
-        attribute_path = "xorg.libXxf86vm.dev",
+        attribute_path = "libxxf86vm.dev",
         build_file = "//third_party:xxf86vm.BUILD",
         repository = "@nixpkgs",
     )
 
     nixpkgs_package(
         name = "xproto",
-        attribute_path = "xorg.xorgproto",
+        attribute_path = "xorgproto",
         build_file = "//third_party:xproto.BUILD",
         repository = "@nixpkgs",
     )
 
     nixpkgs_package(
         name = "xss",
-        attribute_path = "xorg.libXScrnSaver",
+        attribute_path = "libxscrnsaver",
         build_file = "//third_party:xss.BUILD",
         repository = "@nixpkgs",
     )
@@ -672,6 +710,13 @@ filegroup(name = "bin", srcs = ["bin/yasm"])
             repository = "@nixpkgs",
         )
 
+    # All of it is in the one output: the "dev" one only has mkspecs.
+    nixpkgs_package(
+        name = "qt6.qtdeclarative.out",
+        build_file = "//third_party/qt:qtdeclarative.out.BUILD",
+        repository = "@nixpkgs",
+    )
+
     nixpkgs_package(
         name = "qt",
         attribute_path = "qt6.qttools.dev",
@@ -681,14 +726,76 @@ filegroup(name = "bin", srcs = ["bin/yasm"])
 
     nixpkgs_package(
         name = "python3_config",
-        attribute_path = "python313",
+        attribute_path = "python3",
         build_file_content = "exports_files(['bin/python3-config'])",
+        repository = "@nixpkgs",
+    )
+
+    nixpkgs_package(
+        name = "python3_kivy",
+        build_file = "//third_party:python3_kivy.BUILD",
+        nix_file_content = """
+            let pkgs = import <nixpkgs> {}; in
+            pkgs.python3.withPackages (ps: [
+                # Nixpkgs has a Kivy 3.0 snapshot, but the client is written
+                # for 2.3, which builds on Python 3.14 after one fix.
+                (ps.kivy.overridePythonAttrs {
+                    version = "2.3.2";
+                    src = pkgs.fetchFromGitHub {
+                        owner = "kivy";
+                        repo = "kivy";
+                        rev = "2.3.2";
+                        hash = "sha256-NUgKBUABQg1UUZgdRnaLwkVVVuPkIcuVzYsAORLID0M=";
+                    };
+                    postPatch = ''
+                        substituteInPlace pyproject.toml --replace-fail "setuptools~=69.2.0" "setuptools" --replace-fail "wheel~=0.44.0" "wheel" --replace-fail "packaging>=24.0,<26" "packaging" --replace-fail "cython>=0.29.1,<=3.0.11" "cython"
+                        substituteInPlace kivy/graphics/instructions.pyx --replace-fail "keys = self.state_stacks.keys()" "keys = list(self.state_stacks.keys())"
+                        substituteInPlace kivy/lib/mtdev.py --replace-fail "LoadLibrary('libmtdev.so.1')" "LoadLibrary('${pkgs.lib.getLib pkgs.mtdev}/lib/libmtdev.so.1')"
+                    '';
+                })
+                ps.pillow
+                ps.segno
+                ((ps.sounddevice.override { numpy = null; }).overridePythonAttrs {
+                    dependencies = [ ps.cffi pkgs.portaudio ];
+                })
+            ])
+        """,
         repository = "@nixpkgs",
     )
 
     python_repository(
         name = "python3",
         python_config = "@python3_config//:bin/python3-config",
+    )
+
+    # Under --config=local on Linux, binaries are compiled with the host's
+    # C/C++ toolchain, whose system glibc may be older than @nixpkgs's prebuilt
+    # .so libraries (Qt6, X11, ALSA). Point PT_INTERP and DT_RUNPATH at Nix's
+    # glibc + libstdc++ so local builds work across Ubuntu 22.04/24.04/26.04+.
+    nixpkgs_package(
+        name = "nix_glibc_rt",
+        nix_file_content = """
+let pkgs = import <nixpkgs> {}; in
+pkgs.runCommand "nix-glibc-rt" {} ''
+  mkdir -p $out
+  cat > $out/BUILD.bazel <<EOF
+load("@rules_cc//cc:defs.bzl", "cc_library")
+
+cc_library(
+    name = "nix_glibc_rt",
+    linkopts = select({
+        "@platforms//os:linux": [
+            "-Wl,--dynamic-linker=${pkgs.glibc.out}/lib/ld-linux-x86-64.so.2",
+            "-Wl,-rpath,${pkgs.glibc.out}/lib:${pkgs.stdenv.cc.cc.lib}/lib",
+        ],
+        "//conditions:default": [],
+    }),
+    visibility = ["//visibility:public"],
+)
+EOF
+''
+""",
+        repository = "@nixpkgs",
     )
 
 non_module_deps = module_extension(

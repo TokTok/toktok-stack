@@ -1,0 +1,30 @@
+--- a/go.bzl
++++ b/go.bzl
+@@ -139,6 +139,7 @@
+             sdk = "@{sdk_repo}//:go_sdk",
+             builder = "@{sdk_repo}//:builder_reset",
+             pack = "@{sdk_repo}//:pack_reset",
++            covdata = "@{sdk_repo}//:covdata_reset",
+             link_flags = link_flags,
+             cgo_link_flags = cgo_link_flags,
+             visibility = ["//visibility:public"],
+@@ -249,6 +250,7 @@
+     # The .exe suffix is required on Windows and harmless on other platforms.
+     # Output attributes are not configurable, so we use it everywhere.
+     out_pack = "pack.exe",
++    out_covdata = "covdata.exe",
+ )
+ 
+ non_go_reset_target(
+@@ -261,6 +263,11 @@
+     dep = ":pack.exe",
+ )
+ 
++non_go_reset_target(
++    name = "covdata_reset",
++    dep = ":covdata.exe",
++)
++
+ package_list(
+     name = "package_list",
+     srcs = [":srcs"],

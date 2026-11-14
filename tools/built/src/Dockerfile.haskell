@@ -2,7 +2,7 @@ FROM ghcr.io/toktok/haskell:latest
 
 WORKDIR /work
 COPY --chown=builder:users c-toxcore/ /work/c-toxcore/
-RUN cmake -Bc-toxcore/_build -Hc-toxcore -GNinja -DBOOTSTRAP_DAEMON=OFF -DCMAKE_INSTALL_PREFIX:PATH="/usr" \
+RUN cmake -Bc-toxcore/_build -Hc-toxcore -GNinja -DBOOTSTRAP_DAEMON=OFF -DEXPERIMENTAL_API=ON -DCMAKE_INSTALL_PREFIX:PATH="/usr" \
  && cmake --build c-toxcore/_build --parallel "$(nproc)" \
  && sudo cmake --build c-toxcore/_build --parallel "$(nproc)" --target install \
  && rm -rf /work/c-toxcore \
