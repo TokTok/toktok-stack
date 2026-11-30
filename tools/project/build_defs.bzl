@@ -11,8 +11,6 @@ WORKFLOWS = {
         "github/workflows/ci.yml.base",
         "github/workflows/draft.yml.base",
         "github/workflows/release.yml.base",
-        "reviewable/completion.js",
-        "reviewable/settings.yaml",
     ],
     "haskell": [
         "github/workflows/checks.yml",
