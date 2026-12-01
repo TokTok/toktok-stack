@@ -58,11 +58,14 @@ services:
     command: tools/retry 3 bazel test
       --remote_cache=grpc://bazel-cache:9092
       --config=msan
-      --build_tag_filters=-haskell,-fuzz-test
-      --test_tag_filters=-haskell,-fuzz-test
+      --build_tag_filters=-no-msan,-no-san,-haskell,-fuzz-test
+      --test_tag_filters=-no-msan,-no-san,-haskell,-fuzz-test
       --test_timeout=120
       --
-      //c-toxcore/auto_tests/...
+      //c-toxcore/...
+      //cyclone/...
+      //go-toxcore-c/...
+      //py_toxcore_c/...
       -//c-toxcore/auto_tests:proxy_test
 
   tsan:

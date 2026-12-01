@@ -161,6 +161,7 @@ RTCDS = [
     tools = ["@perl"],
 ) for mod, defs in RTCDS for cpu in [
     "arm64",
+    "generic",
     "x86_64",
 ]]
 
@@ -168,6 +169,8 @@ RTCDS = [
     name = "%s_rtcd" % mod,
     srcs = select({
         "@toktok//tools/config:arm64": ["arm64_%s_rtcd" % mod],
+        # msan can't see what assembly writes, so it gets the C functions.
+        "@toktok//tools/config:linux-x86_64-msan": ["generic_%s_rtcd" % mod],
         "@toktok//tools/config:x86_64": ["x86_64_%s_rtcd" % mod],
     }),
     outs = ["%s_rtcd.h" % mod],
@@ -221,6 +224,7 @@ cc_library(
             ["vp*/**/arm/**/*.c"],
             exclude = ["vpx_dsp/arm/vpx_convolve8_neon_asm.c"],
         ) + ["vpx_ports/aarch64_cpudetect.c"],
+        "@toktok//tools/config:linux-x86_64-msan": [],
         "@toktok//tools/config:x86_64": glob(
             ["vp*/**/x86/**/*.c"],
             exclude = ["**/*_avx512.c"],

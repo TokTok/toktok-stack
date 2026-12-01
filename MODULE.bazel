@@ -227,6 +227,7 @@ archive_override(
 )
 
 bazel_dep(name = "nlohmann_json", version = "3.12.0.bcr.2", repo_name = "json")
+bazel_dep(name = "pcre2", version = "10.49")
 bazel_dep(name = "protobuf", version = "36.2")
 bazel_dep(name = "rules_java", version = "9.9.0")
 bazel_dep(name = "zlib", version = "1.4")
@@ -234,7 +235,7 @@ bazel_dep(name = "zlib", version = "1.4")
 # Note: libzmq, libvpx, ffmpeg are not in BCR or require complex setup, keeping in non_module_deps for now.
 
 nix_cc = use_extension("//tools/workspace:nix_cc.bzl", "nix_cc")
-use_repo(nix_cc, "nixpkgs_cc_toolchain", "nixpkgs_cc_toolchain_toolchains")
+use_repo(nix_cc, "nixpkgs_cc_msan_toolchain", "nixpkgs_cc_msan_toolchain_toolchains", "nixpkgs_cc_toolchain", "nixpkgs_cc_toolchain_toolchains")
 
 nix_java = use_extension("//tools/workspace:nix_java.bzl", "nix_java")
 use_repo(nix_java, "nixpkgs_java", "nixpkgs_java_toolchain")
@@ -243,7 +244,7 @@ nix_go = use_extension("//tools/workspace:nix_go.bzl", "nix_go")
 use_repo(nix_go, "nixpkgs_go", "nixpkgs_go_toolchains")
 
 nix_python = use_extension("//tools/workspace:nix_python.bzl", "nix_python")
-use_repo(nix_python, "nixpkgs_python_toolchain")
+use_repo(nix_python, "nixpkgs_python_msan_toolchain", "nixpkgs_python_msan_toolchain_python3", "nixpkgs_python_toolchain")
 
 nix_rust = use_extension("//tools/workspace:nix_rust.bzl", "nix_rust")
 use_repo(nix_rust, "nixpkgs_bindgen", "nixpkgs_libclang", "nixpkgs_libllvm", "nixpkgs_librustc_driver", "nixpkgs_rust", "nixpkgs_rust_toolchain")
@@ -644,7 +645,6 @@ use_repo(
     "opus",
     "pandoc",
     "patchelf",
-    "pcre",
     "perl",
     "psocket",
     "pthread",

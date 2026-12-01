@@ -11,6 +11,24 @@ def _nix_cc_impl(ctx):
         register = False,
     )
 
+    # Only target code built for the msan platform uses this one, so tools
+    # built for the host keep the toolchain above.
+    nixpkgs_cc_configure(
+        name = "nixpkgs_cc_msan_toolchain",
+        nix_file = str(Label("//tools/workspace:msan_clang.nix")),
+        repository = "@nixpkgs",
+        register = False,
+        exec_constraints = [
+            "@platforms//cpu:x86_64",
+            "@platforms//os:linux",
+        ],
+        target_constraints = [
+            "@platforms//cpu:x86_64",
+            "@platforms//os:linux",
+            str(Label("//tools/config:msan-toolchain")),
+        ],
+    )
+
 nix_cc = module_extension(
     implementation = _nix_cc_impl,
 )

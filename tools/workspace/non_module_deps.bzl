@@ -595,17 +595,6 @@ filegroup(name = "bin", srcs = ["bin/yasm"])
         repository = "@nixpkgs",
     )
 
-    http_archive(
-        name = "pcre",
-        build_file = "//third_party:pcre.BUILD",
-        sha256 = "4dae6fdcd2bb0bb6c37b5f97c33c2be954da743985369cddac3546e3218bffb8",
-        strip_prefix = "pcre-8.45",
-        urls = [
-            "https://ftp.exim.org/pub/pcre/pcre-8.45.tar.bz2",
-            "https://downloads.sourceforge.net/project/pcre/pcre/8.45/pcre-8.45.tar.bz2",
-        ],
-    )
-
     nixpkgs_package(
         name = "gl.out",
         attribute_path = "libGL.out",

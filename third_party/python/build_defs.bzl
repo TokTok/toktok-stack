@@ -105,7 +105,15 @@ def pyx_library(
         cc_binary(
             name = bins[-1],
             srcs = [base + ".cpp"],
-            copts = copts,
+            # Cython builds profiling hooks into every function unless told not
+            # to. We don't profile Cython code, and the hooks read uninitialised
+            # state when a module's init fails before they start.
+            copts = ["-DCYTHON_PROFILE=0"] + select({
+                # Cython decompresses a module's strings with zlib, which isn't
+                # built with msan (and the msan Python has no zlib module).
+                Label("//tools/config:msan"): ["-DCYTHON_COMPRESS_STRINGS=0"],
+                "//conditions:default": [],
+            }) + copts,
             linkshared = True,
             tags = tags,
             deps = ["@python3//:python"] + cdeps,
@@ -121,7 +129,7 @@ def pyx_library(
         **kwargs
     )
 
-def mypy_test(name, srcs, deps = [], path = [], tags = [], size = None):
+def mypy_test(name, srcs, deps = [], path = [], args = [], data = [], tags = [], size = None):
     """Defines a Python type checking test.
 
     Args:
@@ -129,7 +137,9 @@ def mypy_test(name, srcs, deps = [], path = [], tags = [], size = None):
         srcs: List of Python source files to check.
         deps: List of dependencies.
         path: List of paths to search for type stubs.
-        tags: List of build tags ("no-windows" is automatically added).
+        args: Extra arguments for mypy, e.g. a config file from data.
+        data: Extra files the test needs, e.g. that config file.
+        tags: List of build tags ("no-msan" and "no-windows" are automatically added).
         size: Test size (defaults to py_test's default, "medium").
     """
     py_test(
@@ -138,12 +148,13 @@ def mypy_test(name, srcs, deps = [], path = [], tags = [], size = None):
         args = [
             "--extra-checks",
             "--strict",
-        ] + [
+        ] + args + [
             "--mypy-path=$(location %s)" % p if ":" in p or p.startswith("@") else "--mypy-path=" + p
             for p in path
         ] + ["$(location :%s)" % s for s in srcs],
-        data = srcs + [p for p in path if ":" in p or p.startswith("@")],
-        tags = tags + ["no-windows"],
+        data = srcs + data + [p for p in path if ":" in p or p.startswith("@")],
+        # mypy runs none of our C, so msan only slows it down.
+        tags = tags + ["no-msan", "no-windows"],
         deps = deps + ["@mypy"],
         size = size,
     )

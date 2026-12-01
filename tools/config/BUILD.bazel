@@ -105,3 +105,20 @@ config_setting(
     values = {"define": "toxic_python=no"},
     visibility = ["//visibility:public"],
 )
+
+# --config=msan builds target code for this platform, so it gets the msan
+# toolchain (tools/workspace/nix_cc.bzl), while tools built for the host don't.
+constraint_setting(name = "sanitizer")
+
+constraint_value(
+    name = "msan-toolchain",
+    constraint_setting = ":sanitizer",
+    visibility = ["//visibility:public"],
+)
+
+platform(
+    name = "nix-msan",
+    constraint_values = [":msan-toolchain"],
+    parents = ["@rules_nixpkgs_core//platforms:host"],
+    visibility = ["//visibility:public"],
+)

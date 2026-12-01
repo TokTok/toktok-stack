@@ -28,12 +28,15 @@ COPY --chown=builder:users tools/config /src/workspace/tools/config
 COPY --chown=builder:users tools/kotlin /src/workspace/tools/kotlin
 COPY --chown=builder:users tools/workspace /src/workspace/tools/workspace
 WORKDIR /src/workspace
+# The msan toolchains build their own libc++ and Python in Nix, which only
+# --config=msan would fetch, so we fetch them here.
 RUN echo 'build --config=nix' >>.bazelrc \
  && sudo rm -f /nix/var/nix/daemon-socket/socket \
  && (sudo nix-daemon --daemon >/dev/null 2>&1 &) \
  && for _ in $(seq 1 50); do [ -S /nix/var/nix/daemon-socket/socket ] && break; sleep 0.2; done \
  && export NIX_REMOTE=daemon \
  && bazel aquery --output=proto --show_timestamps //... > /dev/null \
+ && bazel fetch --repo=@nixpkgs_cc_msan_toolchain --repo=@nixpkgs_cc_msan_toolchain_toolchains --repo=@nixpkgs_python_msan_toolchain_python3 \
  && nix-collect-garbage -d \
  && rm -rf /home/builder/.cache/bazel/_bazel_builder/cache/repos/v1/content_addressable \
  && (sudo pkill -x nix-daemon || true) \

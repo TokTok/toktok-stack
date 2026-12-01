@@ -26,6 +26,7 @@ genrule(
     srcs = select({
         "@toktok//tools/config:linux-arm64": ["linux-arm64/vpx_config.h"],
         "@toktok//tools/config:linux-x86_64": ["linux-x86_64/vpx_config.h"],
+        "@toktok//tools/config:linux-x86_64-msan": ["linux-x86_64-no-simd/vpx_config.h"],
         "@toktok//tools/config:windows-x86_64": ["windows-x86_64/vpx_config.h"],
     }),
     outs = ["vpx_config.h"],
