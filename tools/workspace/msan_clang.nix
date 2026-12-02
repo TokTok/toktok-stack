@@ -2,8 +2,11 @@
 # instrumented, including the C++ standard library, so this clang uses a libc++
 # built with msan. It also has the sanitizer headers (sanitizer/msan_interface.h)
 # on its include path, which the plain clang wrapper doesn't.
+{
+  pkgs ? import <nixpkgs> { },
+}:
 let
-  llvm = (import <nixpkgs> { }).rustc.llvmPackages;
+  llvm = pkgs.rustc.llvmPackages;
   libcxx =
     (llvm.libcxx.override { devExtraCmakeFlags = [ "-DLLVM_USE_SANITIZER=MemoryWithOrigins" ]; })
     .overrideAttrs

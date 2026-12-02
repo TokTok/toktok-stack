@@ -1,5 +1,9 @@
-#with ((import <nixpkgs> { }).pkgsMusl);
-with (import <nixpkgs> { });
+{
+  pkgs ? import <nixpkgs> { },
+}:
+
+#with pkgs.pkgsMusl;
+with pkgs;
 
 let
   inherit (haskell.lib) doJailbreak markUnbroken;

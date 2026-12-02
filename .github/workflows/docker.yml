@@ -92,7 +92,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        flavour: [fastbuild, release, debug, asan, msan, tsan, arm64, windows]
+        flavour:
+          [fastbuild, release, debug, asan, msan, ubsan, tsan, arm64, windows]
     runs-on: ubuntu-22.04
     needs: [docker]
     steps:

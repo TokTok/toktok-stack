@@ -76,6 +76,13 @@ jobs:
           docker kill bazel-cache
           rm -rf ../bazel-cache
 
+      - name: Build for ubsan
+        run: |
+          tar -C .. -xf <(curl -L https://github.com/TokTok/toktok-stack/releases/download/nightly/ubsan.tar) || mkdir -p ../bazel-cache
+          docker compose run --rm ubsan
+          docker kill bazel-cache
+          rm -rf ../bazel-cache
+
       - name: Build for release
         run: |
           tar -C .. -xf <(curl -L https://github.com/TokTok/toktok-stack/releases/download/nightly/release.tar)

@@ -1,3 +1,5 @@
+load("@bazel_skylib//lib:selects.bzl", "selects")
+
 config_setting(
     name = "linux",
     constraint_values = ["@platforms//os:linux"],
@@ -120,5 +122,58 @@ platform(
     name = "nix-msan",
     constraint_values = [":msan-toolchain"],
     parents = ["@rules_nixpkgs_core//platforms:host"],
+    visibility = ["//visibility:public"],
+)
+
+constraint_value(
+    name = "asan-toolchain",
+    constraint_setting = ":sanitizer",
+    visibility = ["//visibility:public"],
+)
+
+# --config=asan builds target code for this platform, so Python tests get the
+# asan Python (tools/workspace/nix_python.bzl). C code keeps the usual toolchain.
+platform(
+    name = "nix-asan",
+    constraint_values = [":asan-toolchain"],
+    parents = ["@rules_nixpkgs_core//platforms:host"],
+    visibility = ["//visibility:public"],
+)
+
+constraint_value(
+    name = "ubsan-toolchain",
+    constraint_setting = ":sanitizer",
+    visibility = ["//visibility:public"],
+)
+
+# The same for --config=ubsan.
+platform(
+    name = "nix-ubsan",
+    constraint_values = [":ubsan-toolchain"],
+    parents = ["@rules_nixpkgs_core//platforms:host"],
+    visibility = ["//visibility:public"],
+)
+
+# Active under --config=asan, which builds target code for :nix-asan.
+config_setting(
+    name = "asan",
+    constraint_values = [":asan-toolchain"],
+    visibility = ["//visibility:public"],
+)
+
+# Active under --config=ubsan, which builds target code for :nix-ubsan.
+config_setting(
+    name = "ubsan",
+    constraint_values = [":ubsan-toolchain"],
+    visibility = ["//visibility:public"],
+)
+
+selects.config_setting_group(
+    name = "asan-msan-or-ubsan",
+    match_any = [
+        ":asan",
+        ":msan",
+        ":ubsan",
+    ],
     visibility = ["//visibility:public"],
 )

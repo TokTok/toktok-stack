@@ -118,10 +118,7 @@ def _non_module_deps_impl(ctx):
     nixpkgs_package(
         name = "haskellPackages.c2hs",
         build_file = "//third_party/haskell:c2hs.BUILD",
-        nix_file_content = """
-            let pkgs = import <nixpkgs> {}; in
-            pkgs.haskell.lib.compose.justStaticExecutables pkgs.haskellPackages.c2hs
-        """,
+        nix_file = "//tools/workspace:c2hs.nix",
         repository = "@nixpkgs",
     )
 
@@ -439,6 +436,15 @@ filegroup(name = "libGL", srcs = ["lib/libGL.so.1"])
         repository = "@nixpkgs",
     )
 
+    # llvm-symbolizer for the sanitizer options in .bazelrc. Nothing else keeps
+    # it in the CI image.
+    nixpkgs_package(
+        name = "llvm_symbolizer",
+        attribute_path = "rustc.llvmPackages.llvm",
+        build_file_content = 'exports_files(["bin/llvm-symbolizer"])',
+        repository = "@nixpkgs",
+    )
+
     # Software OpenGL (llvmpipe) and Xvfb for headless UI tests.
     # Built minimal (llvmpipe-only, no Vulkan/OpenCL/GPU drivers) against
     # rustc.llvmPackages so /nix/store shares a single LLVM instead of pulling
@@ -723,32 +729,7 @@ filegroup(name = "bin", srcs = ["bin/yasm"])
     nixpkgs_package(
         name = "python3_kivy",
         build_file = "//third_party:python3_kivy.BUILD",
-        nix_file_content = """
-            let pkgs = import <nixpkgs> {}; in
-            pkgs.python3.withPackages (ps: [
-                # Nixpkgs has a Kivy 3.0 snapshot, but the client is written
-                # for 2.3, which builds on Python 3.14 after one fix.
-                (ps.kivy.overridePythonAttrs {
-                    version = "2.3.2";
-                    src = pkgs.fetchFromGitHub {
-                        owner = "kivy";
-                        repo = "kivy";
-                        rev = "2.3.2";
-                        hash = "sha256-NUgKBUABQg1UUZgdRnaLwkVVVuPkIcuVzYsAORLID0M=";
-                    };
-                    postPatch = ''
-                        substituteInPlace pyproject.toml --replace-fail "setuptools~=69.2.0" "setuptools" --replace-fail "wheel~=0.44.0" "wheel" --replace-fail "packaging>=24.0,<26" "packaging" --replace-fail "cython>=0.29.1,<=3.0.11" "cython"
-                        substituteInPlace kivy/graphics/instructions.pyx --replace-fail "keys = self.state_stacks.keys()" "keys = list(self.state_stacks.keys())"
-                        substituteInPlace kivy/lib/mtdev.py --replace-fail "LoadLibrary('libmtdev.so.1')" "LoadLibrary('${pkgs.lib.getLib pkgs.mtdev}/lib/libmtdev.so.1')"
-                    '';
-                })
-                ps.pillow
-                ps.segno
-                ((ps.sounddevice.override { numpy = null; }).overridePythonAttrs {
-                    dependencies = [ ps.cffi pkgs.portaudio ];
-                })
-            ])
-        """,
+        nix_file = "//tools/workspace:python3_kivy.nix",
         repository = "@nixpkgs",
     )
 

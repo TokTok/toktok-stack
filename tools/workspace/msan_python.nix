@@ -1,9 +1,12 @@
 # Python for --config=msan. An msan-built extension (py_toxcore_c's pytox) needs
 # an msan-built interpreter: it gets the msan runtime from it, and msan has to
 # see what Python writes into the buffers it passes to C.
+{
+  pkgs ? import <nixpkgs> { },
+}:
 let
-  pkgs = import <nixpkgs> { };
-  stdenv = pkgs.overrideCC pkgs.stdenv (import <msan_clang>);
+  msanClang = import ./msan_clang.nix { inherit pkgs; };
+  stdenv = pkgs.overrideCC pkgs.stdenv msanClang;
 
   # Fortified calls (e.g. memset to __memset_chk) go to glibc, where msan
   # doesn't see what they write.
@@ -19,7 +22,7 @@ let
   # into the compiler, not NIX_CFLAGS_COMPILE, which also reaches the compiler
   # that builds the build's own tools.
   msanLibStdenv = pkgs.overrideCC pkgs.stdenv (
-    (import <msan_clang>).override (old: {
+    msanClang.override (old: {
       extraBuildCommands =
         old.extraBuildCommands
         + ''

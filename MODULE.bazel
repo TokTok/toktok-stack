@@ -244,7 +244,7 @@ nix_go = use_extension("//tools/workspace:nix_go.bzl", "nix_go")
 use_repo(nix_go, "nixpkgs_go", "nixpkgs_go_toolchains")
 
 nix_python = use_extension("//tools/workspace:nix_python.bzl", "nix_python")
-use_repo(nix_python, "nixpkgs_python_msan_toolchain", "nixpkgs_python_msan_toolchain_python3", "nixpkgs_python_toolchain")
+use_repo(nix_python, "nixpkgs_python_asan_toolchain", "nixpkgs_python_asan_toolchain_python3", "nixpkgs_python_msan_toolchain", "nixpkgs_python_msan_toolchain_python3", "nixpkgs_python_toolchain", "nixpkgs_python_ubsan_toolchain", "nixpkgs_python_ubsan_toolchain_python3")
 
 nix_rust = use_extension("//tools/workspace:nix_rust.bzl", "nix_rust")
 use_repo(nix_rust, "nixpkgs_bindgen", "nixpkgs_libclang", "nixpkgs_libllvm", "nixpkgs_librustc_driver", "nixpkgs_rust", "nixpkgs_rust_toolchain")
@@ -632,6 +632,7 @@ use_repo(
     "libvpx",
     "libxz",
     "libzmq",
+    "llvm_symbolizer",
     "m4",
     "mesa",
     "mypy",

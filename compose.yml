@@ -26,6 +26,8 @@ services:
     build:
       context: .
       dockerfile: tools/built/src/Dockerfile.third_party
+      cache_from:
+        - toxchat/toktok-stack:latest-third_party
     image: toxchat/toktok-stack:latest-third_party
 
   latest:
@@ -49,9 +51,12 @@ services:
     command: tools/retry 3 bazel test
       --remote_cache=grpc://bazel-cache:9092
       --config=asan
-      --build_tag_filters=-haskell,-fuzz-test
-      --test_tag_filters=-haskell,-fuzz-test
+      --build_tag_filters=-no-asan,-no-san,-haskell,-fuzz-test
+      --test_tag_filters=-no-asan,-no-san,-haskell,-fuzz-test
       //c-toxcore/...
+      //cyclone/...
+      //go-toxcore-c/...
+      //py_toxcore_c/...
 
   msan:
     <<: *shared_params
@@ -67,6 +72,18 @@ services:
       //go-toxcore-c/...
       //py_toxcore_c/...
       -//c-toxcore/auto_tests:proxy_test
+
+  ubsan:
+    <<: *shared_params
+    command: tools/retry 3 bazel test
+      --remote_cache=grpc://bazel-cache:9092
+      --config=ubsan
+      --build_tag_filters=-no-ubsan,-no-san,-haskell,-fuzz-test
+      --test_tag_filters=-no-ubsan,-no-san,-haskell,-fuzz-test
+      //c-toxcore/...
+      //cyclone/...
+      //go-toxcore-c/...
+      //py_toxcore_c/...
 
   tsan:
     <<: *shared_params

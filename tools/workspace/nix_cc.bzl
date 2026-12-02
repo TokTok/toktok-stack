@@ -1,5 +1,7 @@
 load("@rules_nixpkgs_cc//:cc.bzl", "nixpkgs_cc_configure")
 
+MSAN_CLANG = str(Label("//tools/workspace:msan_clang.nix"))
+
 def _nix_cc_impl(ctx):
     nixpkgs_cc_configure(
         name = "nixpkgs_cc_toolchain",
@@ -15,7 +17,8 @@ def _nix_cc_impl(ctx):
     # built for the host keep the toolchain above.
     nixpkgs_cc_configure(
         name = "nixpkgs_cc_msan_toolchain",
-        nix_file = str(Label("//tools/workspace:msan_clang.nix")),
+        nix_file_content = "import $(location %s) { }" % MSAN_CLANG,
+        nix_file_deps = [MSAN_CLANG],
         repository = "@nixpkgs",
         register = False,
         exec_constraints = [

@@ -149,7 +149,8 @@ because we assume it's MSVC.
 
 There are also `--config=release` and `--config=debug` and more. See `.bazelrc`
 in this repository for more config flags you can pass. If you're using the
-Docker build, then `--config=asan`, `tsan`, and `msan` are also available.
+Docker build, then `--config=asan`, `tsan`, `msan`, and `ubsan` are
+also available.
 
 We recommend copying `.bazelrc.local.example` to `.bazelrc.local` and
 customising it according to the comments in that file.
