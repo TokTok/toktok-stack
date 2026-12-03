@@ -1,0 +1,32 @@
+load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
+load(":prefix.bzl", "wine_prefix")
+
+wine_prefix(
+    name = "prefix",
+    wine = "@wine//:bin/wine",
+    wineserver = "@wine//:bin/wineserver",
+)
+
+# The `--run_under` of the tests in the Windows configuration.
+sh_binary(
+    name = "wine",
+    srcs = ["wine.sh"],
+    data = [
+        ":prefix",
+        "@wine//:bin",
+    ],
+    visibility = ["//visibility:public"],
+    deps = ["@rules_shell//shell/runfiles"],
+)
+
+# Windows tests run on Linux, with wine.
+toolchain(
+    name = "test_toolchain",
+    exec_compatible_with = [
+        "@platforms//cpu:x86_64",
+        "@platforms//os:linux",
+    ],
+    target_compatible_with = ["@platforms//os:windows"],
+    toolchain = "@bazel_tools//tools/test:empty_toolchain",
+    toolchain_type = "@bazel_tools//tools/test:default_test_toolchain_type",
+)

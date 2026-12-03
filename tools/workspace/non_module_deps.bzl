@@ -515,6 +515,17 @@ in
     )
 
     nixpkgs_package(
+        name = "wine",
+        attribute_path = "wineWow64Packages.minimal",
+        build_file_content = """
+package(default_visibility = ["//visibility:public"])
+exports_files(["bin/wine", "bin/wineserver"])
+filegroup(name = "bin", srcs = ["bin/wine", "bin/wineserver"])
+""",
+        repository = "@nixpkgs",
+    )
+
+    nixpkgs_package(
         name = "xvfb",
         attribute_path = "xvfb",
         build_file_content = """

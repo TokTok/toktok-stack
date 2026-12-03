@@ -97,10 +97,11 @@ jobs:
           docker kill bazel-cache
           rm -rf ../bazel-cache
 
-      - name: Build for windows
+      - name: Build and test for windows
         run: |
           tar -C .. -xf <(curl -L https://github.com/TokTok/toktok-stack/releases/download/nightly/windows.tar)
           docker compose run --rm windows
+          docker compose run --rm windows-test
           docker kill bazel-cache
           rm -rf ../bazel-cache
 

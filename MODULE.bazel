@@ -235,7 +235,7 @@ bazel_dep(name = "zlib", version = "1.4")
 # Note: libzmq, libvpx, ffmpeg are not in BCR or require complex setup, keeping in non_module_deps for now.
 
 nix_cc = use_extension("//tools/workspace:nix_cc.bzl", "nix_cc")
-use_repo(nix_cc, "nixpkgs_cc_msan_toolchain", "nixpkgs_cc_msan_toolchain_toolchains", "nixpkgs_cc_toolchain", "nixpkgs_cc_toolchain_toolchains")
+use_repo(nix_cc, "nixpkgs_cc_msan_toolchain", "nixpkgs_cc_msan_toolchain_toolchains", "nixpkgs_cc_toolchain", "nixpkgs_cc_toolchain_toolchains", "nixpkgs_cc_x86_32_toolchain", "nixpkgs_cc_x86_32_toolchain_toolchains")
 
 nix_java = use_extension("//tools/workspace:nix_java.bzl", "nix_java")
 use_repo(nix_java, "nixpkgs_java", "nixpkgs_java_toolchain")
@@ -265,6 +265,8 @@ use_repo(nix_sh, "nixpkgs_sh_toolchain")
 register_toolchains("@nixpkgs_sh_toolchain//:all")
 
 register_toolchains("@nixpkgs_cc_toolchain_toolchains//:all")
+
+register_toolchains("@nixpkgs_cc_x86_32_toolchain_toolchains//:all")
 
 register_toolchains("@nixpkgs_go_toolchains//:all")
 
@@ -670,6 +672,7 @@ use_repo(
     "typeshed",
     "typing_extensions",
     "urllib3",
+    "wine",
     "x11",
     "x11.out",
     "xcb",

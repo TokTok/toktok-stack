@@ -32,6 +32,24 @@ def _nix_cc_impl(ctx):
         ],
     )
 
+    # Target code built for 32-bit x86 (//tools/config:nix-x86_32) uses this
+    # one. It's the same Clang, built for i686.
+    nixpkgs_cc_configure(
+        name = "nixpkgs_cc_x86_32_toolchain",
+        attribute_path = "pkgsi686Linux.rustc.llvmPackages.clang",
+        nix_file_content = "(import <nixpkgs> {})",
+        repository = "@nixpkgs",
+        register = False,
+        exec_constraints = [
+            "@platforms//cpu:x86_64",
+            "@platforms//os:linux",
+        ],
+        target_constraints = [
+            "@platforms//cpu:x86_32",
+            "@platforms//os:linux",
+        ],
+    )
+
 nix_cc = module_extension(
     implementation = _nix_cc_impl,
 )

@@ -5,6 +5,10 @@ genrule(
             "linux-arm64/backtrace-supported.h",
             "linux-arm64/config.h",
         ],
+        "@toktok//tools/config:linux-x86_32": [
+            "linux-x86_32/backtrace-supported.h",
+            "linux-x86_32/config.h",
+        ],
         "@toktok//tools/config:linux-x86_64": [
             "linux-x86_64/backtrace-supported.h",
             "linux-x86_64/config.h",
