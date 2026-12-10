@@ -246,15 +246,6 @@ def _non_module_deps_impl(ctx):
         urls = ["https://ffmpeg.org/releases/ffmpeg-7.1.tar.bz2"],
     )
 
-    # https://github.com/nlohmann/json
-    http_archive(
-        name = "json",
-        build_file = "//third_party:json.BUILD",
-        sha256 = "a22461d13119ac5c78f205d3df1db13403e58ce1bb1794edc9313677313f4a9d",
-        strip_prefix = "include",
-        urls = ["https://github.com/nlohmann/json/releases/download/v3.11.3/include.zip"],
-    )
-
     # https://github.com/simdjson/simdjson/releases
     new_github_archive(
         name = "simdjson",
@@ -547,24 +538,6 @@ filegroup(name = "bin", srcs = ["bin/pandoc"])
     )
 
     nixpkgs_package(
-        name = "pkg-config",
-        attribute_path = "pkg-config",
-        repository = "@nixpkgs",
-    )
-
-    nixpkgs_package(
-        name = "glib",
-        attribute_path = "glib.dev",
-        repository = "@nixpkgs",
-    )
-
-    nixpkgs_package(
-        name = "chafa",
-        attribute_path = "chafa.dev",
-        repository = "@nixpkgs",
-    )
-
-    nixpkgs_package(
         name = "yasm",
         build_file_content = """
 package(default_visibility = ["//visibility:public"])
@@ -704,29 +677,23 @@ filegroup(name = "bin", srcs = ["bin/yasm"])
         repository = "@nixpkgs",
     )
 
-    for lib in ["base", "remoteobjects", "svg"]:
-        nixpkgs_package(
-            name = "qt6.qt" + lib + ".out",
-            build_file = "//third_party/qt:qt" + lib + ".out.BUILD",
-            repository = "@nixpkgs",
-        )
-        nixpkgs_package(
-            name = "qt6.qt" + lib,
-            build_file = "//third_party/qt:qt" + lib + ".dev.BUILD",
-            repository = "@nixpkgs",
-        )
-
-    # All of it is in the one output: the "dev" one only has mkspecs.
+    # All of Qt in one prefix, laid out as the Qt installer lays it out.
     nixpkgs_package(
-        name = "qt6.qtdeclarative.out",
-        build_file = "//third_party/qt:qtdeclarative.out.BUILD",
-        repository = "@nixpkgs",
-    )
-
-    nixpkgs_package(
-        name = "qt",
-        attribute_path = "qt6.qttools.dev",
-        build_file = "//third_party:qt.BUILD",
+        name = "qt_nix",
+        build_file = Label("@rules_qt//extension/qt:linux.BUILD"),
+        nix_file_content = """
+let pkgs = import <nixpkgs> {}; in
+pkgs.buildEnv {
+  name = "qt";
+  paths = with pkgs.qt6; [ qtbase qtdeclarative qtremoteobjects qtsvg qttools qtwayland ];
+  pathsToLink = [ "/bin" "/include" "/lib" "/libexec" "/metatypes" "/modules" ];
+  extraOutputsToInstall = [ "out" "dev" ];
+  postBuild = ''
+    ln -s lib/qt-6/plugins $out/plugins
+    ln -s lib/qt-6/qml $out/qml
+  '';
+}
+""",
         repository = "@nixpkgs",
     )
 

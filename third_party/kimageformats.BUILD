@@ -1,26 +1,53 @@
 load("@rules_cc//cc:defs.bzl", "cc_library")
-load("@toktok//third_party/qt:build_defs.bzl", "qt_moc")
+load("@rules_qt//:qt.bzl", "gen_moc")
 
-REPO_ROOT = package_relative_label(":BUILD.bazel").workspace_root
+# The headers with classes for moc. Their sources include the output (moc_*.cpp).
+MOC_HDRS = glob(
+    ["src/imageformats/*_p.h"],
+    exclude = [
+        "src/imageformats/avif_p.h",
+        "src/imageformats/exr_p.h",
+        "src/imageformats/fastmath_p.h",
+        "src/imageformats/gimp_p.h",
+        "src/imageformats/jxl_p.h",
+        "src/imageformats/ora_p.h",
+        "src/imageformats/rle_p.h",
+        "src/imageformats/scanlineconverter_p.h",
+        "src/imageformats/util_p.h",
+    ],
+)
 
-qt_moc(
-    name = "kimageformats_moc",
-    srcs = ["src/imageformats/xcf.cpp"] + glob(
-        ["src/imageformats/*_p.h"],
-        exclude = [
-            "src/imageformats/avif_p.h",
-            "src/imageformats/exr_p.h",
-            "src/imageformats/fastmath_p.h",
-            "src/imageformats/gimp_p.h",
-            "src/imageformats/jxl_p.h",
-            "src/imageformats/ora_p.h",
-            "src/imageformats/rle_p.h",
-            "src/imageformats/scanlineconverter_p.h",
-            "src/imageformats/util_p.h",
-        ],
-    ),
-    hdrs = glob(["src/imageformats/*.json"]),
+DEPS = [
+    "@rules_qt//:qt_core",
+    "@rules_qt//:qt_gui",
+    "@rules_qt//:qt_print_support",
+    "@rules_qt//:qt_widgets",
+]
+
+[gen_moc(
+    name = "moc_" + src[src.rfind("/") + 1:src.rfind(".")],
+    out = "src/imageformats/" + out,
+    hdrs = glob([
+        "src/imageformats/*.h",
+        "src/imageformats/*.json",
+    ]),
+    include = include,
+    hdr = src,
     tags = ["qt"],
+    deps = DEPS,
+) for src, include, out in [(
+    hdr,
+    hdr[hdr.rfind("/") + 1:],
+    "moc_%s.cpp" % hdr[hdr.rfind("/") + 1:-2],
+) for hdr in MOC_HDRS] + [
+    ("src/imageformats/xcf.cpp", "", "xcf.moc"),
+]]
+
+cc_library(
+    name = "kimageformats_moc",
+    includes = ["src/imageformats"],
+    tags = ["qt"],
+    textual_hdrs = ["moc_" + hdr[hdr.rfind("/") + 1:-2] for hdr in MOC_HDRS] + ["moc_xcf"],
 )
 
 cc_library(
@@ -41,17 +68,8 @@ cc_library(
             "src/imageformats/raw.cpp",
         ],
     ),
-    copts = [
-        "-I.",
-        "-I$(GENDIR)/" + REPO_ROOT + "/src/imageformats",
-        "-DQT_STATICPLUGIN",
-    ],
-    textual_hdrs = [":kimageformats_moc"],
+    copts = ["-DQT_STATICPLUGIN"],
+    tags = ["qt"],
     visibility = ["//visibility:public"],
-    deps = [
-        "@qt//:qt_core",
-        "@qt//:qt_gui",
-        "@qt//:qt_printsupport",
-        "@qt//:qt_widgets",
-    ],
+    deps = DEPS + [":kimageformats_moc"],
 )

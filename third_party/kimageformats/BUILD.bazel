@@ -1,5 +1,5 @@
 load("@rules_fuzzing//fuzzing:cc_defs.bzl", "cc_fuzz_test")
-load("//third_party/qt:build_defs.bzl", "qt_test")
+load("@rules_qt//:qt.bzl", "qt_cc_test")
 
 cc_fuzz_test(
     name = "qimage_fuzz_test",
@@ -14,19 +14,25 @@ cc_fuzz_test(
     ],
     deps = [
         "@kimageformats",
-        "@qt//:qt_core",
-        "@qt//:qt_gui",
+        "@rules_qt//:qt_core",
+        "@rules_qt//:qt_gui",
     ],
 )
 
-qt_test(
+qt_cc_test(
     name = "qimage_test",
     size = "small",
-    src = "test/qimage_test.cpp",
-    tags = ["manual"],
+    srcs = ["test/qimage_test.cpp"],
+    env = {"QT_QPA_PLATFORM": "offscreen"},
+    moc_srcs = ["test/qimage_test.cpp"],
+    tags = [
+        "manual",
+        "qt",
+    ],
     deps = [
         "@kimageformats",
-        "@qt//:qt_core",
-        "@qt//:qt_gui",
+        "@rules_qt//:qt_core",
+        "@rules_qt//:qt_gui",
+        "@rules_qt//:qt_test",
     ],
 )

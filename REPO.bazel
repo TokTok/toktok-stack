@@ -38,5 +38,6 @@ ignore_directories([
     "dockerfiles/buildfarm/test",
     "dockerfiles/local-deps",
     "qtox/.ci-scripts",
+    "rules_qt6",
     "tmp",
 ])

@@ -654,14 +654,7 @@ use_repo(
     "python3",
     "python3_config",
     "python3_kivy",
-    "qt",
-    "qt6.qtbase",
-    "qt6.qtbase.out",
-    "qt6.qtdeclarative.out",
-    "qt6.qtremoteobjects",
-    "qt6.qtremoteobjects.out",
-    "qt6.qtsvg",
-    "qt6.qtsvg.out",
+    "qt_nix",
     "requests",
     "rules_haskell_ghc_nixpkgs",
     "rules_haskell_ghc_nixpkgs_toolchain",
@@ -686,4 +679,20 @@ use_repo(
     "xxf86vm.out",
     "xz",
     "yasm",
+)
+
+# Qt
+bazel_dep(name = "rules_qt", version = "0.0.8")
+git_override(
+    module_name = "rules_qt",
+    commit = "d418d9ad2cd9da3785a5f748f72783bc4b4f80f7",
+    remote = "https://github.com/iphydf/rules_qt6.git",
+)
+
+# We take Qt from Nix rather than download it.
+qt = use_extension("@rules_qt//extension:qt.bzl", "fetch")
+
+override_repo(
+    qt,
+    qt_linux_x86_64 = "qt_nix",
 )
