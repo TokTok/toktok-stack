@@ -1,5 +1,13 @@
 load("@rules_cc//cc:defs.bzl", "cc_library")
 
+REPO_ROOT = package_relative_label(":BUILD.bazel").workspace_root
+
+PRIVATE_INCLUDES = [
+    "celt",
+    "silk",
+    "silk/float",
+]
+
 genrule(
     name = "autoreconf",
     srcs = glob([
@@ -99,13 +107,8 @@ cc_library(
     copts = [
         "-DHAVE_CONFIG_H",
         "-I$(GENDIR)/third_party/opus",
-    ],
-    includes = [
-        "celt",
-        "include",
-        "silk",
-        "silk/float",
-    ],
+    ] + ["-I%s/%s" % (REPO_ROOT, d) for d in PRIVATE_INCLUDES],
+    includes = ["include"],
     linkopts = select({
         "@toktok//tools/config:freebsd": [],
         "@toktok//tools/config:linux": ["-lm"],

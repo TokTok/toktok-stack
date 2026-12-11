@@ -241,9 +241,9 @@ def _non_module_deps_impl(ctx):
     http_archive(
         name = "ffmpeg",
         build_file = "//third_party:ffmpeg.BUILD",
-        sha256 = "fd59e6160476095082e94150ada5a6032d7dcc282fe38ce682a00c18e7820528",
-        strip_prefix = "ffmpeg-7.1",
-        urls = ["https://ffmpeg.org/releases/ffmpeg-7.1.tar.bz2"],
+        sha256 = "1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433",
+        strip_prefix = "ffmpeg-9.1",
+        urls = ["https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz"],
     )
 
     # https://github.com/simdjson/simdjson/releases
@@ -538,6 +538,16 @@ filegroup(name = "bin", srcs = ["bin/pandoc"])
     )
 
     nixpkgs_package(
+        name = "nasm",
+        build_file_content = """
+package(default_visibility = ["//visibility:public"])
+alias(name = "nasm", actual = ":bin")
+filegroup(name = "bin", srcs = ["bin/nasm"])
+""",
+        repository = "@nixpkgs",
+    )
+
+    nixpkgs_package(
         name = "yasm",
         build_file_content = """
 package(default_visibility = ["//visibility:public"])
@@ -677,6 +687,71 @@ filegroup(name = "bin", srcs = ["bin/yasm"])
         repository = "@nixpkgs",
     )
 
+    nixpkgs_package(
+        name = "glib",
+        build_file = "//third_party:glib.BUILD",
+        nix_file_content = """
+let pkgs = import <nixpkgs> {}; in
+pkgs.buildEnv {
+  name = "glib";
+  paths = [ pkgs.glib.out pkgs.glib.dev ];
+  pathsToLink = [ "/include" "/lib" ];
+}
+""",
+        repository = "@nixpkgs",
+    )
+
+    nixpkgs_package(
+        name = "libpurple",
+        build_file = "//third_party:libpurple.BUILD",
+        nix_file_content = """
+let pkgs = import <nixpkgs> {}; in
+pkgs.stdenv.mkDerivation rec {
+  pname = "libpurple";
+  version = "2.14.14";
+  src = pkgs.fetchurl {
+    url = "mirror://sourceforge/pidgin/pidgin-${version}.tar.bz2";
+    sha256 = "0ffc9994def10260f98a55cd132deefa8dc4a9835451cc0e982747bd458e2356";
+  };
+  nativeBuildInputs = [ pkgs.pkg-config ];
+  buildInputs = [ pkgs.glib pkgs.libxml2 ];
+  configureFlags = [
+    "--disable-gtkui"
+    "--disable-consoleui"
+    "--disable-screensaver"
+    "--disable-sm"
+    "--disable-gtkspell"
+    "--disable-gevolution"
+    "--disable-gstreamer"
+    "--disable-vv"
+    "--disable-idn"
+    "--disable-meanwhile"
+    "--disable-avahi"
+    "--disable-dbus"
+    "--disable-perl"
+    "--disable-tcl"
+    "--disable-nss"
+    "--disable-gnutls"
+    "--disable-nls"
+    "--disable-cyrus-sasl"
+    "--disable-schemas-install"
+    "--with-dynamic-prpls="
+    "--with-static-prpls="
+  ];
+  env.NIX_CFLAGS_COMPILE = "-Wno-error=incompatible-pointer-types -Wno-error=int-conversion";
+  enableParallelBuilding = true;
+}
+""",
+        repository = "@nixpkgs",
+    )
+
+    nixpkgs_package(
+        name = "weechat",
+        attribute_path = "weechat-unwrapped",
+        build_file = "//third_party:weechat.BUILD",
+        repository = "@nixpkgs",
+    )
+
     # All of Qt in one prefix, laid out as the Qt installer lays it out.
     nixpkgs_package(
         name = "qt_nix",
@@ -685,7 +760,7 @@ filegroup(name = "bin", srcs = ["bin/yasm"])
 let pkgs = import <nixpkgs> {}; in
 pkgs.buildEnv {
   name = "qt";
-  paths = with pkgs.qt6; [ qtbase qtdeclarative qtremoteobjects qtsvg qttools qtwayland ];
+  paths = with pkgs.qt6; [ qtbase qtdeclarative qtmultimedia qtremoteobjects qtsvg qttools qtwayland ];
   pathsToLink = [ "/bin" "/include" "/lib" "/libexec" "/metatypes" "/modules" ];
   extraOutputsToInstall = [ "out" "dev" ];
   postBuild = ''

@@ -1,0 +1,119 @@
+#!/usr/bin/env python3
+"""Check that the stack pins one version of each toolchain.
+
+Reads the files of the stack and its checked-out submodules that can pin
+nixpkgs, the Android NDK, GHC or c-toxcore, and fails if any of them is
+pinned at more than one version.
+"""
+import pathlib
+import re
+import subprocess
+import sys
+from typing import Callable
+from typing import Dict
+from typing import List
+from typing import Set
+from typing import Tuple
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+FILES = re.compile(
+    r"(\.nix|\.bzl|\.kts|\.gradle|\.spec|/MODULE\.bazel|npins/sources\.json)$")
+
+
+def short_commit(match: "re.Match[str]") -> str:
+    return match.group(1)[:12]
+
+
+def ghc_version(match: "re.Match[str]") -> str:
+    return f"{match.group(1)}.{match.group(2)}"
+
+
+def ndk_major(match: "re.Match[str]") -> str:
+    return f"{match.group(1)}.*"
+
+
+Pattern = Tuple["re.Pattern[str]", Callable[["re.Match[str]"], str]]
+
+KINDS: Dict[str, List[Pattern]] = {
+    "nixpkgs": [
+        (
+            re.compile(r"nixpkgs-[0-9.]+pre[0-9]+\.([0-9a-f]{12})/nixexprs"),
+            short_commit,
+        ),
+        (re.compile(r"NixOS/nixpkgs/archive/([0-9a-f]{40})"), short_commit),
+        (re.compile(r'nix_repo\.github\([^)]*commit = "([0-9a-f]{40})"'),
+         short_commit),
+    ],
+    "NDK": [
+        (re.compile(r"\b(\d+\.\d+\.\d{7,})\b"), lambda m: m.group(1)),
+        (re.compile(r"android\.ndk = (\d+)\b"), ndk_major),
+    ],
+    "GHC": [
+        (re.compile(r"haskell\.(?:packages|compiler)\.ghc(\d)(\d+)\b"),
+         ghc_version),
+        (
+            re.compile(
+                r'haskell_register_ghc_nixpkgs\([^)]*version = "(\d+)\.(\d+)\.'
+            ),
+            ghc_version,
+        ),
+    ],
+    "c-toxcore": [
+        (
+            re.compile(r'"https://github\.com/TokTok/c-toxcore";'
+                       r'\s*rev = "([0-9a-f]{40})"'),
+            lambda m: m.group(1),
+        ),
+    ],
+}
+
+
+def files() -> List[str]:
+    return [
+        path for path in subprocess.run(
+            ["git", "ls-files", "--recurse-submodules", "-z"],
+            cwd=ROOT,
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.split("\0") if FILES.search(f"/{path}")
+    ]
+
+
+def find(paths: List[str]) -> Dict[str, Dict[str, Set[str]]]:
+    """Map each kind to its versions, and each version to the files with it."""
+    found: Dict[str, Dict[str, Set[str]]] = {kind: {} for kind in KINDS}
+    for path in paths:
+        text = (ROOT / path).read_text(errors="replace")
+        for kind, patterns in KINDS.items():
+            for pattern, version in patterns:
+                for match in pattern.finditer(text):
+                    found[kind].setdefault(version(match), set()).add(path)
+    return found
+
+
+def agree(versions: Dict[str, Set[str]]) -> bool:
+    """Whether the versions are one, where "29.*" agrees with any 29.x."""
+    full = {v for v in versions if not v.endswith(".*")}
+    if len(full) > 1:
+        return False
+    majors = {v[:-1] for v in versions if v.endswith(".*")}
+    return all(f.startswith(m) for f in full for m in majors)
+
+
+def main() -> None:
+    ok = True
+    for kind, versions in find(files()).items():
+        if agree(versions):
+            print(f"{kind}: {', '.join(sorted(versions))}")
+            continue
+        ok = False
+        print(f"{kind} has {len(versions)} versions:")
+        for version, paths in sorted(versions.items()):
+            print(f"  {version}: {', '.join(sorted(paths))}")
+    if not ok:
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

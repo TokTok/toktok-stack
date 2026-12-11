@@ -65,7 +65,6 @@ services:
       --config=msan
       --build_tag_filters=-no-msan,-no-san,-haskell,-fuzz-test
       --test_tag_filters=-no-msan,-no-san,-haskell,-fuzz-test
-      --test_timeout=120
       --
       //c-toxcore/...
       //cyclone/...

@@ -32,6 +32,8 @@ jobs:
   cachix:
     runs-on: ubuntu-latest
     steps:
+      - name: Use fewer random bits in addresses
+        run: sudo sysctl -w vm.mmap_rnd_bits=28
       - uses: actions/checkout@v7
       - uses: cachix/install-nix-action@v31
       - uses: cachix/cachix-action@v17

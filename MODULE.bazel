@@ -114,10 +114,10 @@ bazel_dep(name = "rules_nixpkgs_nodejs", version = "0.14.2")
 nix_repo = use_extension("@rules_nixpkgs_core//extensions:repository.bzl", "nix_repo")
 nix_repo.github(
     name = "nixpkgs",
-    commit = "2786a2a72088ecf32aea5b3ec52099e6a7cff78f",
+    commit = "619c39f6eac5d1ed6b8f073a9414baf7034b2356",
     org = "NixOS",
     repo = "nixpkgs",
-    sha256 = "85fbbb73c160b4853999d409f36617ad59a377dfc5f2a25b3f9479badc29428b",
+    sha256 = "b1af5b18aae6ef19902ca9682f5fdd326af9192cb0b2934165ef9a5debebb31d",
 )
 use_repo(nix_repo, "nixpkgs")
 
@@ -399,6 +399,10 @@ crate.spec(
     version = "0.12.12",
 )
 crate.spec(
+    package = "ring",
+    version = "0.17.14",
+)
+crate.spec(
     package = "rmp",
     version = "0.8.15",
 )
@@ -613,6 +617,7 @@ use_repo(
     "git",
     "gl",
     "gl.out",
+    "glib",
     "glvnd",
     "glvnd.out",
     "gnumake",
@@ -627,6 +632,7 @@ use_repo(
     "libcap",
     "libexif",
     "libgl",
+    "libpurple",
     "libqrencode",
     "libsodium",
     "libtool",
@@ -639,6 +645,7 @@ use_repo(
     "mesa",
     "mypy",
     "mypy_extensions",
+    "nasm",
     "ncurses",
     "nix_glibc_rt",
     "openal",
@@ -665,6 +672,7 @@ use_repo(
     "typeshed",
     "typing_extensions",
     "urllib3",
+    "weechat",
     "wine",
     "x11",
     "x11.out",
@@ -685,8 +693,8 @@ use_repo(
 bazel_dep(name = "rules_qt", version = "0.0.8")
 git_override(
     module_name = "rules_qt",
-    commit = "d418d9ad2cd9da3785a5f748f72783bc4b4f80f7",
-    remote = "https://github.com/iphydf/rules_qt6.git",
+    commit = "8b4d1faecc3c03eb2bcf2e1499bca33e310bc859",
+    remote = "https://github.com/Vertexwahn/rules_qt6.git",
 )
 
 # We take Qt from Nix rather than download it.

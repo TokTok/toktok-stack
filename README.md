@@ -12,32 +12,32 @@ themselves.
 
 ## Tox Clients
 
-|                   | [qTox]                                     | [toxic]                         | [bTox]                 | [hTox]                | [toxxi]                         | [Go Tox] | [PyTox]      | [kTox]             |
-| ----------------- | ------------------------------------------ | ------------------------------- | ---------------------- | --------------------- | ------------------------------- | -------- | ------------ | ------------------ |
-| Written in        | C++, Qt                                    | C, ncurses                      | Dart, Flutter          | Haskell, Hatter       | Rust, ratatui                   | Go, Gio  | Python, Kivy | Kotlin, Compose    |
-| **Platforms**     |                                            |                                 |                        |                       |                                 |          |              |                    |
-| Linux             | ✓                                          | ✓                               | ✓                      | ✓                     | ✓                               | ✓        | ✓            | ✓                  |
-| Windows           | ✓                                          | ✗                               | ✓                      | ✗                     | ✗                               | ✗        | ✗            | ✗                  |
-| macOS             | ✓                                          | ✓                               | ✓                      | ✗                     | ✗                               | ✗        | ✗            | ✗                  |
-| Android           | ✓                                          | ✓                               | ✓                      | ✓                     | ✓                               | ✓        | ✓            | ✓                  |
-| iOS               | ✗                                          | ✗                               | ✓                      | ✗                     | ✗                               | ✗        | ✗            | ✗                  |
-| Web               | ✓                                          | ✗                               | ✓                      | ✓                     | ✗                               | ✗        | ✗            | ✗                  |
-| Terminal          | ✗                                          | ✓                               | ✗                      | ✓                     | ✓                               | ✗        | ✗            | ✗                  |
-| **Features**      |                                            |                                 |                        |                       |                                 |          |              |                    |
-| Messages, history | ✓                                          | history if logging on           | ✓                      | ✓                     | ✓                               | ✓        | ✓            | ✓                  |
-| Replies           | quotes selected text, not in the mobile UI | ✗                               | ✓                      | ✓                     | ✗                               | ✗        | ✗            | ✓                  |
-| Links open        | ✓                                          | by the terminal, not on Android | ✓                      | from the message menu | by the terminal, not on Android | ✗        | ✗            | ✓                  |
-| Groups (NGC)      | ✓                                          | ✓                               | ✓                      | ✓                     | ✓                               | ✓        | ✓            | ✓                  |
-| Conferences       | ✓                                          | ✓                               | through a linked toxxi | text only             | ✓                               | ✓        | ✗            | text only          |
-| File transfers    | ✓                                          | app storage only on Android     | not on web             | ✓                     | ✓                               | ✓        | ✓            | ✓                  |
-| Avatars           | ✓                                          | send only                       | ✓                      | ✓                     | for linked devices              | ✓        | ✓            | ✓                  |
-| Audio calls       | ✓                                          | ✓                               | not on web             | not in the terminal   | for linked devices              | ✓        | ✓            | ✓                  |
-| Video calls       | ✓                                          | ✓                               | not on web             | not in the terminal   | for linked devices              | ✓        | ✓            | ✓                  |
-| Conference calls  | ✓                                          | ✓                               | ✗                      | ✗                     | ✗                               | ✗        | ✗            | ✗                  |
-| Notifications     | ✓                                          | not on Android                  | Android only           | not on web            | Android only                    | ✓        | ✓            | Android only       |
-| Encrypted storage | ✓                                          | profile, not logs               | not on web             | not on web            | ✗                               | ✓        | ✗            | Android only       |
-| Several profiles  | ✓                                          | one per run (one on Android)    | ✓                      | ✓                     | one per run                     | ✓        | ✓            | ✓                  |
-| Linked devices    | ✗                                          | ✗                               | ✓                      | ✓                     | ✓ (home or device)              | ✗        | ✗            | ✓ (home or device) |
+|                   | [qTox]  | [toxic]                         | [bTox]                 | [hTox]                | [toxxi]                         | [Go Tox] | [PyTox]      | [kTox]             | [JS Tox]              |
+| ----------------- | ------- | ------------------------------- | ---------------------- | --------------------- | ------------------------------- | -------- | ------------ | ------------------ | --------------------- |
+| Written in        | C++, Qt | C, ncurses                      | Dart, Flutter          | Haskell, Hatter       | Rust, ratatui                   | Go, Gio  | Python, Kivy | Kotlin, Compose    | TypeScript, NitroUI   |
+| **Platforms**     |         |                                 |                        |                       |                                 |          |              |                    |                       |
+| Linux             | ✓       | ✓                               | ✓                      | ✓                     | ✓                               | ✓        | ✓            | ✓                  | ✗                     |
+| Windows           | ✓       | ✗                               | ✓                      | ✗                     | ✗                               | ✗        | ✗            | ✗                  | ✗                     |
+| macOS             | ✓       | ✓                               | ✓                      | ✗                     | ✗                               | ✗        | ✗            | ✗                  | ✗                     |
+| Android           | ✓       | ✓                               | ✓                      | ✓                     | ✓                               | ✓        | ✓            | ✓                  | ✓                     |
+| iOS               | ✗       | ✗                               | ✓                      | ✗                     | ✗                               | ✗        | ✗            | ✗                  | ✗                     |
+| Web               | ✓       | ✗                               | ✓                      | ✓                     | ✗                               | ✗        | ✗            | ✗                  | ✗                     |
+| Terminal          | ✗       | ✓                               | ✗                      | ✓                     | ✓                               | ✗        | ✗            | ✗                  | ✗                     |
+| **Features**      |         |                                 |                        |                       |                                 |          |              |                    |                       |
+| Messages, history | ✓       | history if logging on           | ✓                      | ✓                     | ✓                               | ✓        | ✓            | ✓                  | ✓                     |
+| Replies           | ✓       | ✗                               | ✓                      | ✓                     | ✗                               | ✗        | ✗            | ✓                  | ✓                     |
+| Links open        | ✓       | by the terminal, not on Android | ✓                      | from the message menu | by the terminal, not on Android | ✗        | ✗            | ✓                  | from the message menu |
+| Groups (NGC)      | ✓       | ✓                               | ✓                      | ✓                     | ✓                               | ✓        | ✓            | ✓                  | ✓                     |
+| Conferences       | ✓       | ✓                               | through a linked toxxi | text only             | ✓                               | ✓        | ✗            | text only          | text only             |
+| File transfers    | ✓       | app storage only on Android     | not on web             | ✓                     | ✓                               | ✓        | ✓            | ✓                  | ✓                     |
+| Avatars           | ✓       | send only                       | ✓                      | ✓                     | for linked devices              | ✓        | ✓            | ✓                  | ✓                     |
+| Audio calls       | ✓       | ✓                               | not on web             | not in the terminal   | for linked devices              | ✓        | ✓            | ✓                  | ✓                     |
+| Video calls       | ✓       | ✓                               | not on web             | not in the terminal   | for linked devices              | ✓        | ✓            | ✓                  | ✓                     |
+| Conference calls  | ✓       | ✓                               | ✗                      | ✗                     | ✗                               | ✗        | ✗            | ✗                  | ✗                     |
+| Notifications     | ✓       | not on Android                  | Android only           | not on web            | Android only                    | ✓        | ✓            | Android only       | ✓                     |
+| Encrypted storage | ✓       | profile, not logs               | not on web             | not on web            | ✗                               | ✓        | ✗            | Android only       | ✗                     |
+| Several profiles  | ✓       | one per run (one on Android)    | ✓                      | ✓                     | one per run                     | ✓        | ✓            | ✓                  | ✓                     |
+| Linked devices    | ✗       | ✗                               | ✓                      | ✓                     | ✓ (home or device)              | ✗        | ✗            | ✓ (home or device) | device only           |
 
 [qtox]: qtox
 [toxic]: toxic
@@ -47,81 +47,96 @@ themselves.
 [go tox]: go-toxcore-c/apps/client
 [pytox]: py_toxcore_c/apps/client
 [ktox]: jvm-toxcore-c/apps/client
+[js tox]: https://github.com/TokTok/js-toxcore-c/tree/master/apps/client
 
 ## Android clients
 
 The Android apps on our bindings should be roughly the same to use. This table
-shows where they differ; what they all have or all lack is listed under it.
+compares them.
 
-|                            | [hTox]                              | [bTox]                              | [kTox]                              | [Go Tox]           | [PyTox]               |
-| -------------------------- | ----------------------------------- | ----------------------------------- | ----------------------------------- | ------------------ | --------------------- |
-| **Chats**                  |                                     |                                     |                                     |                    |                       |
-| Away/busy in the list      | ✗                                   | ✗                                   | ✓                                   | ✓                  | ✓                     |
-| Set own away/busy          | ✓                                   | ✗                                   | ✓                                   | ✓                  | ✓                     |
-| Friend nicknames           | ✗                                   | ✗                                   | ✓                                   | ✓                  | ✗                     |
-| Mute a chat                | ✓                                   | ✓                                   | ✓                                   | ✗                  | ✗                     |
-| **Messages**               |                                     |                                     |                                     |                    |                       |
-| /me actions                | receive only                        | ✓                                   | ✓                                   | ✓                  | ✓                     |
-| Delivery marks             | waiting, sent, delivered            | waiting, sent, delivered            | waiting, delivered                  | waiting, delivered | waiting, delivered    |
-| Time shown                 | last of a run                       | last of a run                       | last of a run                       | every message      | every message         |
-| Replies                    | ✓                                   | ✓                                   | ✓                                   | ✗                  | ✗                     |
-| Forward                    | to friends                          | ✓                                   | ✓                                   | ✗                  | ✗                     |
-| Copy                       | ✓                                   | ✓                                   | ✓                                   | ✗                  | text selection        |
-| Select several             | ✓                                   | ✓                                   | ✓                                   | ✗                  | ✗                     |
-| Message info               | ✓                                   | ✓                                   | ✓                                   | ✗                  | ✗                     |
-| Links open                 | from the message menu               | ✓                                   | ✓                                   | ✗                  | ✗                     |
-| Big emoji-only messages    | friends only                        | one emoji only                      | ✓                                   | ✗                  | ✗                     |
-| Drafts kept                | ✓                                   | ✓                                   | ✓                                   | ✗                  | until it closes       |
-| **Files**                  |                                     |                                     |                                     |                    |                       |
-| Send files                 | friends and groups                  | friends only                        | friends and groups                  | friends only       | friends only          |
-| Receive files              | ask, or auto by size                | ask, or auto by size                | ask, or auto by size                | ask                | ask                   |
-| Pause transfers            | group downloads                     | ✗                                   | friend files                        | ✓                  | ✗                     |
-| Received files             | open                                | open                                | save, open                          | save               | save, open            |
-| Picture from the camera    | ✓                                   | ✓                                   | ✓                                   | ✗                  | ✗                     |
-| **Groups**                 |                                     |                                     |                                     |                    |                       |
-| Private messages           | ✓                                   | ✓                                   | ✓                                   | ✓                  | receive only          |
-| Ignore a peer              | ✗                                   | ✗                                   | ✓                                   | ✓                  | ✗                     |
-| Conferences                | text only                           | through a linked toxxi              | text only                           | text only          | ✗                     |
-| Notifications              | all, or mentions                    | all, or mentions                    | all, or mentions                    | mentions           | mentions, private     |
-| **Calls**                  |                                     |                                     |                                     |                    |                       |
-| Rings over the lock screen | ✓                                   | ✓                                   | ✓                                   | notification only  | ✓                     |
-| Audio output               | earpiece, speaker, wired, Bluetooth | earpiece, speaker, wired, Bluetooth | earpiece, speaker, wired, Bluetooth | speaker only       | earpiece, speaker     |
-| Switch camera              | ✓                                   | ✓                                   | ✓                                   | front only         | ✓                     |
-| Calls tab                  | ✓                                   | ✓                                   | ✓                                   | ✗                  | ✗                     |
-| **Network**                |                                     |                                     |                                     |                    |                       |
-| Proxy                      | ✓                                   | ✓                                   | ✓                                   | ✓                  | ✗                     |
-| Own bootstrap nodes        | ✗                                   | ✗                                   | ✓                                   | ✓                  | ✗                     |
-| **Profiles**               |                                     |                                     |                                     |                    |                       |
-| Encrypted storage          | key in the keystore                 | key in the keystore                 | key in the keystore                 | password           | ✗                     |
-| Several profiles           | all online at once                  | all online at once                  | all online at once                  | all online at once | all online at once    |
-| Export, import             | ✓                                   | encrypted backups                   | .tox files                          | .tox files         | ✗                     |
-| Delete a profile           | ✓                                   | ✓                                   | ✓                                   | ✓                  | ✓                     |
-| **Look**                   |                                     |                                     |                                     |                    |                       |
-| Theme                      | follows the system                  | dark only                           | follows the system                  | light or dark      | system, light or dark |
-| Wallpaper colours          | ✗                                   | ✗                                   | ✓                                   | ✗                  | ✗                     |
-| Languages                  | English                             | 16                                  | English                             | English            | English               |
-| Text size                  | ✗                                   | ✗                                   | ✓                                   | ✓                  | ✗                     |
-| **Formats and sync**       |                                     |                                     |                                     |                    |                       |
-| Linked devices (toxsync)   | ✓                                   | ✓                                   | home or device                      | ✗                  | ✗                     |
-| Tox.Share files            | in groups                           | ✗                                   | in groups                           | ✗                  | ✗                     |
-| Locations                  | friends only                        | ✓                                   | ✓                                   | ✗                  | ✗                     |
-| Relay-bot names            | ✓                                   | ✓                                   | ✓                                   | ✗                  | ✗                     |
-| Hide after a zero byte     | ✓                                   | ✓                                   | ✓                                   | ✗                  | ✓                     |
-| Pictures sent as QOI       | ✓                                   | ✓                                   | ✓                                   | ✗                  | ✗                     |
-
-All five have: friends and groups in one chat list with unread counts and
-previews, adding friends by Tox ID, their own QR code, friend requests, their
-own name, status message and avatar, day headings, older history loaded while
-scrolling, long messages split to fit, typing in friend chats, pictures shown
-in the chat, file transfers that go on after reconnecting, NGC groups (create,
-join, invite, peers, roles, topic, leave), audio and video calls with notes in
-the chat, notifications that open the chat, staying connected in the
-background and starting at boot, UDP, IPv6 and LAN discovery switches, and
-built-in bootstrap nodes.
-
-None has yet: searching chats or messages, scanning QR codes, sharing the Tox
-ID through Android's share sheet, blocking friends, deleting messages, sharing
-into the app from other apps, and replying from a notification.
+|                                    | [hTox]                              | [bTox]                              | [kTox]                              | [Go Tox]           | [PyTox]               | [JS Tox]                            |
+| ---------------------------------- | ----------------------------------- | ----------------------------------- | ----------------------------------- | ------------------ | --------------------- | ----------------------------------- |
+| **Chats**                          |                                     |                                     |                                     |                    |                       |                                     |
+| Friends and groups                 | one list                            | one list                            | one list                            | one list           | one list              | two lists                           |
+| Older messages                     | while scrolling                     | while scrolling                     | while scrolling                     | while scrolling    | while scrolling       | with a button                       |
+| Day headings                       | ✓                                   | ✓                                   | ✓                                   | ✓                  | ✓                     | ✓                                   |
+| Unread counts and previews         | ✓                                   | ✓                                   | ✓                                   | ✓                  | ✓                     | ✓                                   |
+| Typing in friend chats             | ✓                                   | ✓                                   | ✓                                   | ✓                  | ✓                     | ✓                                   |
+| Away/busy in the list              | ✗                                   | ✗                                   | ✓                                   | ✓                  | ✓                     | ✓                                   |
+| Set own away/busy                  | ✓                                   | ✗                                   | ✓                                   | ✓                  | ✓                     | ✓                                   |
+| Friend nicknames                   | ✗                                   | ✗                                   | ✓                                   | ✓                  | ✗                     | ✓                                   |
+| Mute a chat                        | ✓                                   | ✓                                   | ✓                                   | ✗                  | ✗                     | ✓                                   |
+| Search chats or messages           | ✗                                   | ✗                                   | ✗                                   | ✗                  | ✗                     | ✗                                   |
+| Block friends                      | ✗                                   | ✗                                   | ✗                                   | ✗                  | ✗                     | ✗                                   |
+| **Messages**                       |                                     |                                     |                                     |                    |                       |                                     |
+| Long messages split to fit         | ✓                                   | ✓                                   | ✓                                   | ✓                  | ✓                     | ✓                                   |
+| Pictures in the chat               | ✓                                   | ✓                                   | ✓                                   | ✓                  | ✓                     | ✓                                   |
+| /me actions                        | receive only                        | ✓                                   | ✓                                   | ✓                  | ✓                     | ✓                                   |
+| Delivery marks                     | waiting, sent, delivered            | waiting, sent, delivered            | waiting, delivered                  | waiting, delivered | waiting, delivered    | waiting, sent, delivered            |
+| Time shown                         | last of a run                       | last of a run                       | last of a run                       | every message      | every message         | last of a run                       |
+| Replies                            | ✓                                   | ✓                                   | ✓                                   | ✗                  | ✗                     | ✓                                   |
+| Swipe to reply                     | ✗                                   | ✓                                   | ✓                                   | ✗                  | ✗                     | ✗                                   |
+| Jump to a quoted message           | ✗                                   | ✗                                   | ✓                                   | ✗                  | ✗                     | ✗                                   |
+| Forward                            | to friends                          | ✓                                   | ✓                                   | ✗                  | ✗                     | ✓                                   |
+| Copy                               | ✓                                   | ✓                                   | ✓                                   | ✗                  | text selection        | ✓                                   |
+| Select several                     | ✓                                   | ✓                                   | ✓                                   | ✗                  | ✗                     | ✓                                   |
+| Message info                       | ✓                                   | ✓                                   | ✓                                   | ✗                  | ✗                     | ✓                                   |
+| Links open                         | from the message menu               | ✓                                   | ✓                                   | ✗                  | ✗                     | from the message menu               |
+| Big emoji-only messages            | friends only                        | one emoji only                      | ✓                                   | ✗                  | ✗                     | ✓                                   |
+| Drafts kept                        | ✓                                   | ✓                                   | ✓                                   | ✗                  | until it closes       | ✓                                   |
+| Delete messages                    | ✗                                   | ✗                                   | ✗                                   | ✗                  | ✗                     | ✗                                   |
+| **Files**                          |                                     |                                     |                                     |                    |                       |                                     |
+| Send files                         | friends and groups                  | friends only                        | friends and groups                  | friends only       | friends only          | friends only                        |
+| Receive files                      | ask, or auto by size                | ask, or auto by size                | ask, or auto by size                | ask                | ask                   | ask, or auto by size                |
+| Pause transfers                    | group downloads                     | ✗                                   | friend files                        | ✓                  | ✗                     | ✗                                   |
+| Received files                     | open                                | open                                | save, open                          | save               | save, open            | save, open                          |
+| Picture from the camera            | ✓                                   | ✓                                   | ✓                                   | ✗                  | ✗                     | ✓                                   |
+| Transfers go on after reconnecting | ✓                                   | ✓                                   | ✓                                   | ✓                  | ✓                     | ✓                                   |
+| Share into the app                 | ✗                                   | ✗                                   | ✗                                   | ✗                  | ✗                     | ✓                                   |
+| **Groups**                         |                                     |                                     |                                     |                    |                       |                                     |
+| Create, invite                     | ✓                                   | ✓                                   | ✓                                   | ✓                  | ✓                     | ✓                                   |
+| Roles                              | ✓                                   | ✓                                   | ✓                                   | ✓                  | ✓                     | ✓                                   |
+| Private messages                   | ✓                                   | ✓                                   | ✓                                   | ✓                  | receive only          | ✓                                   |
+| Ignore a peer                      | ✗                                   | ✗                                   | ✓                                   | ✓                  | ✗                     | ✓                                   |
+| Conferences                        | text only                           | through a linked toxxi              | text only                           | text only          | ✗                     | text only                           |
+| Notifications                      | all, or mentions                    | all, or mentions                    | all, or mentions                    | mentions           | mentions, private     | all, or mentions                    |
+| **Calls**                          |                                     |                                     |                                     |                    |                       |                                     |
+| Audio and video calls              | ✓                                   | ✓                                   | ✓                                   | ✓                  | ✓                     | ✓                                   |
+| Rings over the lock screen         | ✓                                   | ✓                                   | ✓                                   | notification only  | ✓                     | ✓                                   |
+| Audio output                       | earpiece, speaker, wired, Bluetooth | earpiece, speaker, wired, Bluetooth | earpiece, speaker, wired, Bluetooth | speaker only       | earpiece, speaker     | earpiece, speaker, wired, Bluetooth |
+| Switch camera                      | ✓                                   | ✓                                   | ✓                                   | front only         | ✓                     | ✓                                   |
+| Calls tab                          | ✓                                   | ✓                                   | ✓                                   | ✗                  | ✗                     | ✗                                   |
+| **Background**                     |                                     |                                     |                                     |                    |                       |                                     |
+| Stays connected                    | ✓                                   | ✓                                   | ✓                                   | ✓                  | ✓                     | ✓                                   |
+| Starts at boot                     | ✓                                   | ✓                                   | ✓                                   | ✓                  | ✓                     | ✗                                   |
+| Notifications open the chat        | ✓                                   | ✓                                   | ✓                                   | ✓                  | ✓                     | ✓                                   |
+| Reply from a notification          | ✗                                   | ✗                                   | ✗                                   | ✗                  | ✗                     | ✗                                   |
+| **Network**                        |                                     |                                     |                                     |                    |                       |                                     |
+| Proxy                              | ✓                                   | ✓                                   | ✓                                   | ✓                  | ✗                     | ✓                                   |
+| Own bootstrap nodes                | ✗                                   | ✗                                   | ✓                                   | ✓                  | ✗                     | ✓                                   |
+| UDP, IPv6, LAN switches            | ✓                                   | ✓                                   | ✓                                   | ✓                  | ✓                     | ✓                                   |
+| Built-in bootstrap nodes           | ✓                                   | ✓                                   | ✓                                   | ✓                  | ✓                     | ✓                                   |
+| **Profiles**                       |                                     |                                     |                                     |                    |                       |                                     |
+| Own QR code                        | ✓                                   | ✓                                   | ✓                                   | ✓                  | ✓                     | ✓                                   |
+| Own avatar                         | ✓                                   | ✓                                   | ✓                                   | ✓                  | ✓                     | ✓                                   |
+| Scan QR codes                      | ✗                                   | ✗                                   | ✗                                   | ✗                  | ✗                     | ✗                                   |
+| Share the Tox ID to other apps     | ✗                                   | ✗                                   | ✗                                   | ✗                  | ✗                     | ✓                                   |
+| Encrypted storage                  | key in the keystore                 | key in the keystore                 | key in the keystore                 | password           | ✗                     | ✗                                   |
+| Several profiles                   | all online at once                  | all online at once                  | all online at once                  | all online at once | all online at once    | all online at once                  |
+| Export, import                     | ✓                                   | encrypted backups                   | .tox files                          | .tox files         | ✗                     | .tox files                          |
+| Delete a profile                   | ✓                                   | ✓                                   | ✓                                   | ✓                  | ✓                     | ✓                                   |
+| **Look**                           |                                     |                                     |                                     |                    |                       |                                     |
+| Theme                              | follows the system                  | dark only                           | follows the system                  | light or dark      | system, light or dark | follows the system                  |
+| Wallpaper colours                  | ✗                                   | ✗                                   | ✓                                   | ✗                  | ✗                     | ✗                                   |
+| Languages                          | English                             | 16                                  | English                             | English            | English               | English                             |
+| Text size                          | ✗                                   | ✗                                   | ✓                                   | ✓                  | ✗                     | ✗                                   |
+| **Formats and sync**               |                                     |                                     |                                     |                    |                       |                                     |
+| Linked devices (toxsync)           | ✓                                   | ✓                                   | home or device                      | ✗                  | ✗                     | device only                         |
+| Tox.Share files                    | in groups                           | ✗                                   | in groups                           | ✗                  | ✗                     | ✗                                   |
+| Locations                          | friends only                        | ✓                                   | ✓                                   | ✗                  | ✗                     | ✓                                   |
+| Relay-bot names                    | ✓                                   | ✓                                   | ✓                                   | ✗                  | ✗                     | ✗                                   |
+| Hide after a zero byte             | ✓                                   | ✓                                   | ✓                                   | ✗                  | ✓                     | ✓                                   |
+| Pictures sent as QOI               | ✓                                   | ✓                                   | ✓                                   | ✗                  | ✗                     | ✗                                   |
 
 hTox also has a debug screen and runs on either Tox library (hs-toxcore or
 c-toxcore), which the others don't need.

@@ -186,9 +186,10 @@ workflows:
         - 'actions/upload-pages-artifact@v5'
     'experimental/.github/workflows/release.yml': []
     'go-toxcore-c/.github/workflows/android.yml':
-        - 'actions/cache@v6'
         - 'actions/checkout@v7'
         - 'actions/upload-artifact@v7'
+        - 'cachix/cachix-action@v17'
+        - 'cachix/install-nix-action@v31'
     'go-toxcore-c/.github/workflows/ci.yml': []
     'go-toxcore-c/.github/workflows/draft.yml': []
     'hs-apigen/.github/workflows/checks.yml': []

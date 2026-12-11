@@ -1,0 +1,5 @@
+# REPO.bazel lists the directories Bazel ignores. Bazel 9.2 still walks them
+# for //... (bazelbuild/bazel#30526), and tmp can hold links to / (e.g. wine's
+# dosdevices/z:), so we also list tmp here. Delete this file when we move to
+# Bazel 9.3 or later.
+tmp

@@ -1,4 +1,4 @@
-static const AVFilter * const filter_list[] = {
+static const FFFilter * const filter_list[] = {
     &ff_af_aap,
     &ff_af_abench,
     &ff_af_acompressor,
@@ -171,6 +171,7 @@ static const AVFilter * const filter_list[] = {
     &ff_vf_colorchannelmixer,
     &ff_vf_colorcontrast,
     &ff_vf_colorcorrect,
+    &ff_vf_colordetect,
     &ff_vf_colorize,
     &ff_vf_colorkey,
     &ff_vf_colorhold,
@@ -231,6 +232,7 @@ static const AVFilter * const filter_list[] = {
     &ff_vf_freezedetect,
     &ff_vf_freezeframes,
     &ff_vf_fsync,
+    &ff_vf_gainmap,
     &ff_vf_gblur,
     &ff_vf_geq,
     &ff_vf_gradfun,
@@ -259,6 +261,7 @@ static const AVFilter * const filter_list[] = {
     &ff_vf_kirsch,
     &ff_vf_lagfun,
     &ff_vf_latency,
+    &ff_vf_latticepal,
     &ff_vf_lenscorrection,
     &ff_vf_limitdiff,
     &ff_vf_limiter,
@@ -304,6 +307,7 @@ static const AVFilter * const filter_list[] = {
     &ff_vf_pixelize,
     &ff_vf_pixscope,
     &ff_vf_premultiply,
+    &ff_vf_premultiply_dynamic,
     &ff_vf_prewitt,
     &ff_vf_pseudocolor,
     &ff_vf_psnr,

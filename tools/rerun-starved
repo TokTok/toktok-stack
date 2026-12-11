@@ -14,6 +14,7 @@ from datetime import timezone
 class RunState:
     status: str
     starved: list[str]
+    failed: list[str]
     unsuccessful: list[str]
 
 
@@ -58,6 +59,10 @@ def run_state(repo: str, run: str) -> RunState:
             job["name"] for job in jobs
             if job["conclusion"] == "cancelled" and not job["steps"]
         ],
+        failed=[
+            job["name"] for job in jobs
+            if any(step["conclusion"] == "failure" for step in job["steps"])
+        ],
         unsuccessful=[
             job["name"] for job in jobs
             if job["conclusion"] not in ("success", "skipped")
@@ -69,7 +74,9 @@ def still_pending(repo: str, run: str) -> bool:
     state = run_state(repo, run)
     if state.status != "completed":
         return True
-    if state.starved:
+    # A failed step may have cancelled the run, the waiting jobs with it. It
+    # would fail again.
+    if state.starved and not state.failed:
         log(f"run {run}: never got a runner: {', '.join(state.starved)}; "
             "re-running failed jobs")
         gh("run", "rerun", run, "-R", repo, "--failed")

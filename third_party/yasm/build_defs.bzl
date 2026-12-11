@@ -1,4 +1,4 @@
-"""Skylark build rule for assembly code to be assembled by yasm."""
+"""Skylark build rule for assembly code to be assembled by yasm (or nasm)."""
 
 load("@rules_cc//cc:action_names.bzl", "CPP_LINK_STATIC_LIBRARY_ACTION_NAME")
 load("@rules_cc//cc:defs.bzl", "CcInfo", "cc_common")
@@ -65,7 +65,7 @@ def _c_archive_impl(ctx, objs):
     return [CcInfo(compilation_context = compilation_context, linking_context = linking_context)]
 
 def _asm_library_impl(ctx):
-    yasm = ctx.executable._yasm
+    assembler = ctx.executable.assembler
 
     hdrs = [hdr for lbl in ctx.attr.hdrs for hdr in lbl.files.to_list()]
     srcs = [src for lbl in ctx.attr.srcs for src in lbl.files.to_list()]
@@ -77,18 +77,20 @@ def _asm_library_impl(ctx):
         out = ctx.actions.declare_file(src.path[:-4] + ".obj")
         outs.append(out)
         ctx.actions.run(
+            # Sources include files next to them by bare name.
             arguments = asmopts + [
+                "-I" + src.dirname + "/",
                 ctx.attr.execfmt,
                 "-o",
                 out.path,
                 src.path,
             ],
-            executable = yasm.path,
+            executable = assembler.path,
             inputs = hdrs + [src],
             mnemonic = "Assemble",
             outputs = [out],
             progress_message = "Assembling " + src.path,
-            tools = [yasm],
+            tools = [assembler],
         )
 
     if ctx.attr.archive:
@@ -103,11 +105,12 @@ _asm_library = rule(
         "asmopts": attr.string_list(),
         "execfmt": attr.string(),
         "archive": attr.bool(default = True),
-        "_yasm": attr.label(
+        "assembler": attr.label(
             default = Label("@yasm"),
             executable = True,
             cfg = "exec",
             allow_single_file = True,
+            doc = "The assembler: yasm or nasm, which take the same arguments.",
         ),
         "_cc_toolchain": attr.label(default = Label("@rules_cc//cc:current_cc_toolchain")),
     },

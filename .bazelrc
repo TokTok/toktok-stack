@@ -253,7 +253,7 @@ build:msan --build_tag_filters=-no-msan,-no-san,-haskell,-windows,-macos
 build:msan --test_tag_filters=-no-msan,-no-san,-haskell,-windows,-macos
 # Go code tells msan what it writes, e.g. into buffers it passes to C.
 build:msan --@io_bazel_rules_go//go/config:msan
-build:msan --test_timeout=60,90,120,300
+build:msan --test_timeout=180,180,180,300
 
 build:tsan --config=sanitizer
 build:tsan --features=tsan

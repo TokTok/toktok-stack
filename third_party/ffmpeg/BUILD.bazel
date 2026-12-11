@@ -16,6 +16,19 @@ genrule(
 )
 
 genrule(
+    name = "config_components_asm",
+    srcs = select({
+        "//tools/config:freebsd": ["freebsd/config_components.asm"],
+        "//tools/config:linux": ["linux/config_components.asm"],
+        "//tools/config:osx": ["osx/config_components.asm"],
+        "//tools/config:windows": ["windows/config_components.asm"],
+    }),
+    outs = ["config_components.asm"],
+    cmd = "cp $< $@",
+    visibility = ["@ffmpeg//:__pkg__"],
+)
+
+genrule(
     name = "platform",
     srcs = select({
         "//tools/config:freebsd": glob(["freebsd/**"]),
