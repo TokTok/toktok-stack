@@ -12,3 +12,5 @@
     rebase = true
 [tag]
     forceSignAnnotated = true
+[alias]
+    amend = "!f() { GIT_COMMITTER_DATE=\"$(git log -1 --format=%ad --date=raw)\" git commit --amend \"$@\"; }; f"

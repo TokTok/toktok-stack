@@ -15,5 +15,8 @@ cc_library(
         "include/libpurple",
     ],
     visibility = ["//visibility:public"],
-    deps = ["@glib"],
+    deps = [
+        "@glib",
+        "@gstreamer",
+    ],
 )

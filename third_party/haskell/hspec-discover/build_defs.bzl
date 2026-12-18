@@ -40,7 +40,7 @@ def hspec_library(name, src_strip_prefix, **kwargs):
         **kwargs
     )
 
-def hspec_test(name, srcs=None, visibility=["//tools/haskell:__pkg__"], **kwargs):
+def hspec_test(name, srcs=None, visibility=["//tools/haskell:__pkg__"], tags=[], **kwargs):
     """HSpec test."""
     if not srcs:
         srcs = native.glob(["test/*/**/*.*hs"])
@@ -67,7 +67,7 @@ def hspec_test(name, srcs=None, visibility=["//tools/haskell:__pkg__"], **kwargs
         srcs = srcs + [name + "_hspec_driver"],
         main_file = driver_file,
         src_strip_prefix = "test",
-        tags = ["haskell"],
+        tags = ["haskell"] + tags,
         visibility = visibility,
         **kwargs
     )

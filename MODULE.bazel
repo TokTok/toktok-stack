@@ -293,6 +293,43 @@ crate.spec(
     package = "base64",
     version = "0.22.1",
 )
+
+# TODO(iphydf): Switch to upstream once https://github.com/project-blinc/Blinc/pull/99,
+# https://github.com/project-blinc/Blinc/pull/100,
+# https://github.com/project-blinc/Blinc/pull/101,
+# https://github.com/project-blinc/Blinc/pull/102 and
+# https://github.com/project-blinc/Blinc/pull/103 are in.
+crate.spec(
+    git = "https://github.com/iphydf/Blinc",
+    package = "blinc_animation",
+    rev = "8c1eb162d8cdb3ca989b6639cfd7d1c47292879f",
+)
+crate.spec(
+    features = ["dialogs"],
+    git = "https://github.com/iphydf/Blinc",
+    package = "blinc_app",
+    rev = "8c1eb162d8cdb3ca989b6639cfd7d1c47292879f",
+)
+crate.spec(
+    git = "https://github.com/iphydf/Blinc",
+    package = "blinc_core",
+    rev = "8c1eb162d8cdb3ca989b6639cfd7d1c47292879f",
+)
+crate.spec(
+    git = "https://github.com/iphydf/Blinc",
+    package = "blinc_icons",
+    rev = "8c1eb162d8cdb3ca989b6639cfd7d1c47292879f",
+)
+crate.spec(
+    git = "https://github.com/iphydf/Blinc",
+    package = "blinc_layout",
+    rev = "8c1eb162d8cdb3ca989b6639cfd7d1c47292879f",
+)
+crate.spec(
+    git = "https://github.com/iphydf/Blinc",
+    package = "blinc_theme",
+    rev = "8c1eb162d8cdb3ca989b6639cfd7d1c47292879f",
+)
 crate.spec(
     features = ["serde"],
     package = "chrono",
@@ -306,6 +343,10 @@ crate.spec(
     features = ["derive"],
     package = "clap",
     version = "4.5.53",
+)
+crate.spec(
+    package = "cpal",
+    version = "0.18.2",
 )
 crate.spec(
     package = "criterion",
@@ -331,6 +372,15 @@ crate.spec(
 crate.spec(
     package = "hex",
     version = "0.4.3",
+)
+crate.spec(
+    default_features = False,
+    features = [
+        "jpeg",
+        "png",
+    ],
+    package = "image",
+    version = "0.25.10",
 )
 crate.spec(
     package = "indexmap",
@@ -452,6 +502,32 @@ crate.spec(
 crate.spec(
     package = "unicode-width",
     version = "0.2.2",
+)
+crate.spec(
+    package = "v4l",
+    version = "0.14.0",
+)
+crate.annotation(
+    crate = "alsa-sys",
+    gen_build_script = "off",
+    # In place of the build script's link instruction.
+    rustc_flags = ["-ldylib=asound"],
+    deps = ["@@//third_party:asound"],
+)
+crate.annotation(
+    crate = "blinc_icons",
+    # build.rs writes to src/icons.rs, which is already checked in.
+    gen_build_script = "off",
+)
+crate.annotation(
+    crate = "v4l2-sys-mit",
+    gen_build_script = "off",
+    override_target_lib = "@@//third_party/v4l2:v4l2_sys_mit",
+)
+crate.annotation(
+    crate = "wayland-sys",
+    gen_build_script = "off",
+    deps = ["@@//third_party:wayland"],
 )
 crate.from_specs(
     host_tools = "@nixpkgs_rust//:BUILD.bazel",
@@ -611,6 +687,7 @@ use_repo(
     "cmake",
     "diffutils",
     "ev",
+    "farstream",
     "ffmpeg",
     "ffnvcodec",
     "gettext",
@@ -620,14 +697,18 @@ use_repo(
     "glib",
     "glvnd",
     "glvnd.out",
+    "gmp",
     "gnumake",
+    "gstreamer",
     "haskellPackages.alex",
     "haskellPackages.c2hs",
     "haskellPackages.happy",
     "haskellPackages.hspec-discover",
     "idna",
+    "irssi",
     "jdk21",
     "kimageformats",
+    "lean4",
     "libbacktrace",
     "libcap",
     "libexif",
@@ -637,6 +718,7 @@ use_repo(
     "libsodium",
     "libtool",
     "libunwind",
+    "libuv",
     "libvpx",
     "libxz",
     "libzmq",
@@ -672,6 +754,7 @@ use_repo(
     "typeshed",
     "typing_extensions",
     "urllib3",
+    "wayland",
     "weechat",
     "wine",
     "x11",

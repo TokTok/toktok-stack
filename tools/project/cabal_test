@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import ast
 import collections
+import functools
 import glob
 import os
 import re
@@ -10,6 +11,7 @@ from typing import Dict
 from typing import List
 from typing import Optional
 from typing import Set
+from typing import Tuple
 from typing import Union
 
 PackageSection = Dict[str, Union[str, List[str]]]
@@ -24,6 +26,7 @@ class BazelTarget:
     srcs: List[str]
     src_strip_prefix: Optional[str] = None
     version: Optional[str] = None
+    testonly: bool = False
 
 
 def parse_bazel(build: str) -> Dict[str, BazelTarget]:
@@ -32,15 +35,24 @@ def parse_bazel(build: str) -> Dict[str, BazelTarget]:
 
     targets: Dict[str, BazelTarget] = {}
     constants: Dict[str, str] = {}
+    lists: Dict[str, List[str]] = {}
 
-    def extract_list(node):
+    def const_str(node: ast.expr) -> Optional[str]:
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            return node.value
+        return None
+
+    def extract_list(node: ast.expr) -> List[str]:
+        if isinstance(node, ast.Name):
+            return lists.get(node.id, [])
         if isinstance(node, ast.List):
-            res = []
+            res: List[str] = []
             for elt in node.elts:
                 res.extend(extract_list(elt))
             return res
-        if isinstance(node, ast.Constant):
-            return [node.value]
+        value = const_str(node)
+        if value is not None:
+            return [value]
         if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
                 and node.func.id == "glob"):
             res = []
@@ -54,9 +66,13 @@ def parse_bazel(build: str) -> Dict[str, BazelTarget]:
     for stmt in bzl.body:
         if isinstance(stmt, ast.Assign):
             for target in stmt.targets:
-                if isinstance(target, ast.Name) and isinstance(
-                        stmt.value, ast.Constant):
-                    constants[target.id] = stmt.value.value
+                if isinstance(target, ast.Name):
+                    lists[target.id] = extract_list(stmt.value)
+            assigned = const_str(stmt.value)
+            if assigned is not None:
+                for target in stmt.targets:
+                    if isinstance(target, ast.Name):
+                        constants[target.id] = assigned
 
         if (isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Call)
                 and isinstance(stmt.value.func, ast.Name)
@@ -64,6 +80,7 @@ def parse_bazel(build: str) -> Dict[str, BazelTarget]:
                     "cc_library",
                     "haskell_library",
                     "hspec_test",
+                    "haskell_test",
                     "alex_lexer",
                     "happy_parser",
                     "c2hs_library",
@@ -71,36 +88,47 @@ def parse_bazel(build: str) -> Dict[str, BazelTarget]:
 
             rule_type = stmt.value.func.id
             name = ""
-            version = None
-            deps = []
-            srcs = []
-            src_strip_prefix = None
+            testonly = False
+            version: Optional[str] = None
+            deps: List[str] = []
+            srcs: List[str] = []
+            src_strip_prefix: Optional[str] = None
 
             for arg in stmt.value.keywords:
-                if arg.arg == "name" and isinstance(arg.value, ast.Constant):
-                    name = arg.value.value
+                if arg.arg == "name":
+                    val = const_str(arg.value)
+                    if val is not None:
+                        name = val
+                elif arg.arg == "testonly":
+                    testonly = (isinstance(arg.value, ast.Constant)
+                                and arg.value.value is True)
                 elif arg.arg == "version":
-                    if isinstance(arg.value, ast.Constant):
-                        version = arg.value.value
+                    val = const_str(arg.value)
+                    if val is not None:
+                        version = val
                     elif isinstance(arg.value,
                                     ast.Name) and arg.value.id in constants:
                         version = constants[arg.value.id]
                 elif arg.arg == "deps" and isinstance(arg.value, ast.List):
                     for dep in arg.value.elts:
-                        if isinstance(dep, ast.Call) and isinstance(
-                                dep.args[0], ast.Constant):
-                            deps.append(dep.args[0].value)
-                        elif isinstance(dep, ast.Constant):
-                            deps.append(dep.value)
+                        if isinstance(dep, ast.Call) and dep.args:
+                            val = const_str(dep.args[0])
+                        else:
+                            val = const_str(dep)
+                        if val is not None:
+                            deps.append(val)
                         else:
                             raise Exception(ast.dump(dep))
                 elif arg.arg == "srcs":
                     srcs = extract_list(arg.value)
-                elif arg.arg == "src" and isinstance(arg.value, ast.Constant):
-                    srcs = [arg.value.value]
-                elif arg.arg == "src_strip_prefix" and isinstance(
-                        arg.value, ast.Constant):
-                    src_strip_prefix = arg.value.value
+                elif arg.arg == "src":
+                    val = const_str(arg.value)
+                    if val is not None:
+                        srcs = [val]
+                elif arg.arg == "src_strip_prefix":
+                    val = const_str(arg.value)
+                    if val is not None:
+                        src_strip_prefix = val
 
             if name:
                 targets[name] = BazelTarget(
@@ -110,6 +138,7 @@ def parse_bazel(build: str) -> Dict[str, BazelTarget]:
                     srcs=srcs,
                     src_strip_prefix=src_strip_prefix,
                     version=version,
+                    testonly=testonly,
                 )
 
     return targets
@@ -187,9 +216,14 @@ def resolve_bazel_deps(
     bazel: str,
     targets: Dict[str, BazelTarget],
     name: str,
+    visited: Optional[Set[str]] = None,
 ) -> Set[str]:
+    seen = visited if visited is not None else set()
 
     def go(current_name: str) -> List[str]:
+        if current_name in seen:
+            return []
+        seen.add(current_name)
         resolved = []
         target = targets.get(current_name)
         if not target:
@@ -202,7 +236,7 @@ def resolve_bazel_deps(
                 resolved.append(dep[len(":hs-"):])
             elif dep.startswith("//hs-"):
                 resolved.append(dep[len("//hs-"):].split(":")[0])
-            elif dep.startswith("//c-"):
+            elif dep.startswith(("//c-", "//lean-")):
                 pass  # ignore native deps for now
             elif dep.startswith(":"):
                 if current_name != "testsuite":
@@ -216,6 +250,7 @@ def resolve_bazel_deps(
     return set(go(name))
 
 
+@functools.lru_cache(maxsize=None)
 def path_to_module(path: str, prefix: Optional[str], file: str) -> str:
     """The module a source file declares, as GHC sees it, else the one its
     path names."""
@@ -256,11 +291,13 @@ def resolve_bazel_modules(
     name: str,
     recursive: bool = True,
     default_src_strip_prefix: Optional[str] = None,
+    visited: Optional[Set[Tuple[str, bool, Optional[str]]]] = None,
 ) -> Set[str]:
     target = targets.get(name)
     if not target or target.rule_type == "cc_library":
         return set()
 
+    seen = visited if visited is not None else set()
     bazel_dir = os.path.dirname(bazel_path)
     modules = set()
 
@@ -272,10 +309,15 @@ def resolve_bazel_modules(
         if not src_strip_prefix:
             src_strip_prefix = "test"
 
+    key = (name, recursive, src_strip_prefix)
+    if key in seen:
+        return set()
+    seen.add(key)
+
     for src in srcs:
         if src.startswith(":"):
             modules |= resolve_bazel_modules(bazel_path, targets, src[1:],
-                                             recursive, src_strip_prefix)
+                                             recursive, src_strip_prefix, seen)
             continue
 
         # Simple glob support
@@ -295,7 +337,8 @@ def resolve_bazel_modules(
         for dep in target.deps:
             if dep.startswith(":"):
                 modules |= resolve_bazel_modules(bazel_path, targets, dep[1:],
-                                                 recursive, src_strip_prefix)
+                                                 recursive, src_strip_prefix,
+                                                 seen)
 
     return {m for m in modules if m}
 
@@ -433,13 +476,30 @@ def main(args: List[str]) -> None:
 
     root = cabal_data[""][""]
 
+    # Bazel testonly restricts consumers, not the Cabal component. For
+    # example, hs-toxcore publishes its simulator from src/.
+    test_dirs = must_list(cabal_data["test-suite"]["testsuite"].get(
+        "hs-source-dirs", []))
+    test_libraries = {
+        t.name
+        for t in targets.values()
+        if t.testonly and t.src_strip_prefix in test_dirs
+    }
+
     library_deps: Set[str] = set()
     library_modules: Set[str] = set()
+    seen_deps: Set[str] = set()
+    seen_modules: Set[Tuple[str, bool, Optional[str]]] = set()
     for target in targets.values():
-        if target.rule_type == "haskell_library" and target.name != "hic-test-utils":
-            library_deps |= resolve_bazel_deps(bazel, targets, target.name)
-            library_modules |= resolve_bazel_modules(bazel, targets,
-                                                     target.name)
+        if (target.rule_type == "haskell_library"
+                and target.name not in test_libraries
+                and target.name != "hic-test-utils"):
+            library_deps |= resolve_bazel_deps(bazel, targets, target.name,
+                                               seen_deps)
+            library_modules |= resolve_bazel_modules(bazel,
+                                                     targets,
+                                                     target.name,
+                                                     visited=seen_modules)
 
     error = False
     error |= check_deps(bazel, cabal, library_deps, "all libraries",
@@ -454,13 +514,43 @@ def main(args: List[str]) -> None:
     )
 
     test_deps = resolve_bazel_deps(bazel, targets, "testsuite")
-    error |= check_deps(bazel, cabal, test_deps, "testsuite",
-                        cabal_data["test-suite"]["testsuite"])
-
     test_modules = resolve_bazel_modules(bazel,
                                          targets,
                                          "testsuite",
                                          recursive=False)
+    # Cabal lists main-is separately from other-modules.
+    if targets["testsuite"].rule_type == "haskell_test":
+        test_modules.discard("Main")
+    for dep in targets["testsuite"].deps:
+        if dep.startswith(":") and dep[1:] in test_libraries:
+            test_modules |= resolve_bazel_modules(bazel,
+                                                  targets,
+                                                  dep[1:],
+                                                  recursive=False)
+            test_deps |= resolve_bazel_deps(bazel, targets, dep[1:],
+                                            {"testsuite"} | seen_deps)
+
+    # A Cabal test may compile a backend from source instead of depending
+    # on a package which itself depends on the library under test.
+    for directory in test_dirs:
+        package = os.path.dirname(directory)
+        if not package:
+            continue
+        sub_build = os.path.join(os.path.dirname(bazel), package,
+                                 "BUILD.bazel")
+        if not os.path.isfile(sub_build):
+            continue
+        sub_targets = parse_bazel(sub_build)
+        label = os.path.dirname(bazel) + "/" + package
+        name = os.path.basename(package)
+        if "//" + label not in targets["testsuite"].deps:
+            continue
+        test_deps.remove(label.removeprefix("hs-"))
+        test_deps |= resolve_bazel_deps(sub_build, sub_targets, name)
+        test_modules |= resolve_bazel_modules(sub_build, sub_targets, name)
+
+    error |= check_deps(bazel, cabal, test_deps, "testsuite",
+                        cabal_data["test-suite"]["testsuite"])
     error |= check_modules(
         bazel,
         cabal,

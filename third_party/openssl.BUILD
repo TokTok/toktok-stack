@@ -2,7 +2,7 @@ load("@rules_cc//cc:defs.bzl", "cc_library")
 
 cc_library(
     name = "crypto",
-    srcs = ["@openssl.out//:lib"],
+    srcs = ["@openssl.out//:lib/libcrypto.so.3"],
     hdrs = glob(["include/openssl/*.h"]),
     strip_include_prefix = "include",
     visibility = ["//visibility:public"],
@@ -10,6 +10,7 @@ cc_library(
 
 cc_library(
     name = "ssl",
+    srcs = ["@openssl.out//:lib/libssl.so.3"],
     visibility = ["//visibility:public"],
     deps = [":crypto"],
 )

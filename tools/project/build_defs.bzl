@@ -151,7 +151,7 @@ def _haskell_ci_tests(haskell_package, custom_cirrus, tests):
             ],
         )
 
-def _haskell_project(custom_cirrus, tests):
+def _haskell_project(custom_cirrus, tests, cabal_test_sources):
     haskell_package = native.package_name()[3:]
     cabal_file = haskell_package + ".cabal"
 
@@ -167,7 +167,7 @@ def _haskell_project(custom_cirrus, tests):
         data = [
             "BUILD.bazel",
             cabal_file,
-        ] + native.glob(
+        ] + cabal_test_sources + native.glob(
             [
                 "**/*.hs",
                 "**/*.lhs",
@@ -207,13 +207,14 @@ def _actions_lock_test():
     )
     return test_name
 
-def project(name = "project", license = "gpl3", custom_cirrus = False):
+def project(name = "project", license = "gpl3", custom_cirrus = False, cabal_test_sources = []):
     """Adds some checks to make sure the project is uniform.
 
     Args:
         name: The name of the project.
         license: The license to check for.
         custom_cirrus: Whether to skip the Cirrus CI checks.
+        cabal_test_sources: BUILD files and sources compiled into the Cabal test from Bazel subpackages.
     """
     tests = []
     language = _detect_language()
@@ -234,6 +235,7 @@ def project(name = "project", license = "gpl3", custom_cirrus = False):
 
     if language == _HASKELL:
         _haskell_project(
+            cabal_test_sources = cabal_test_sources,
             custom_cirrus = custom_cirrus,
             tests = tests,
         )

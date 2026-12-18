@@ -59,6 +59,9 @@ workflows:
         - 'docker/setup-buildx-action@v4'
     'c-toxcore/.github/workflows/draft.yml': []
     'c-toxcore/.github/workflows/post-submit.yml':
+        - 'actions/checkout@v7'
+        - 'cachix/cachix-action@v17'
+        - 'cachix/install-nix-action@v31'
         - 'docker/build-push-action@v7'
         - 'docker/login-action@v4'
         - 'docker/setup-buildx-action@v4'

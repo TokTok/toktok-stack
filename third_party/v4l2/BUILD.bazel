@@ -1,0 +1,25 @@
+load("@rules_cc//cc:defs.bzl", "cc_library")
+load("@rules_rust_bindgen//:defs.bzl", "rust_bindgen_library")
+
+cc_library(
+    name = "v4l2_headers",
+    hdrs = ["v4l2.h"],
+)
+
+# The v4l2-sys-mit crate. Runs bindgen without C toolchain.
+rust_bindgen_library(
+    name = "v4l2_sys_mit",
+    bindgen_flags = [
+        "--no-rustfmt-bindings",
+        "--raw-line=#![allow(non_camel_case_types)]",
+        "--raw-line=#![allow(non_upper_case_globals)]",
+        "--raw-line=#![allow(non_snake_case)]",
+    ],
+    cc_lib = ":v4l2_headers",
+    edition = "2018",
+    header = "v4l2.h",
+    # No library to link, just headers.
+    merge_cc_lib_objects_into_rlib = False,
+    tags = ["no-cross"],
+    visibility = ["//visibility:public"],
+)

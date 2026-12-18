@@ -622,6 +622,31 @@ filegroup(name = "bin", srcs = ["bin/yasm"])
     )
 
     nixpkgs_package(
+        name = "wayland",
+        attribute_path = "wayland",
+        build_file = "//third_party:wayland.BUILD",
+        repository = "@nixpkgs",
+    )
+
+    nixpkgs_package(
+        name = "lean4",
+        build_file = "//third_party:lean4.BUILD",
+        repository = "@nixpkgs",
+    )
+
+    nixpkgs_package(
+        name = "gmp",
+        build_file = "//third_party:gmp.BUILD",
+        repository = "@nixpkgs",
+    )
+
+    nixpkgs_package(
+        name = "libuv",
+        build_file = "//third_party:libuv.BUILD",
+        repository = "@nixpkgs",
+    )
+
+    nixpkgs_package(
         name = "x11.out",
         attribute_path = "libx11.out",
         repository = "@nixpkgs",
@@ -702,6 +727,40 @@ pkgs.buildEnv {
     )
 
     nixpkgs_package(
+        name = "gstreamer",
+        build_file = "//third_party:gstreamer.BUILD",
+        nix_file_content = """
+let pkgs = import <nixpkgs> {}; in
+pkgs.buildEnv {
+  name = "gstreamer";
+  paths = [
+    pkgs.gst_all_1.gstreamer.out
+    pkgs.gst_all_1.gstreamer.dev
+    pkgs.gst_all_1.gst-plugins-base.out
+    pkgs.gst_all_1.gst-plugins-base.dev
+    pkgs.gst_all_1.gst-plugins-good.out
+  ];
+  pathsToLink = [ "/include" "/lib" ];
+}
+""",
+        repository = "@nixpkgs",
+    )
+
+    nixpkgs_package(
+        name = "farstream",
+        build_file = "//third_party:farstream.BUILD",
+        nix_file_content = """
+let pkgs = import <nixpkgs> {}; in
+pkgs.buildEnv {
+  name = "farstream";
+  paths = [ pkgs.farstream.out pkgs.farstream.dev ];
+  pathsToLink = [ "/include" "/lib" ];
+}
+""",
+        repository = "@nixpkgs",
+    )
+
+    nixpkgs_package(
         name = "libpurple",
         build_file = "//third_party:libpurple.BUILD",
         nix_file_content = """
@@ -713,8 +772,22 @@ pkgs.stdenv.mkDerivation rec {
     url = "mirror://sourceforge/pidgin/pidgin-${version}.tar.bz2";
     sha256 = "0ffc9994def10260f98a55cd132deefa8dc4a9835451cc0e982747bd458e2356";
   };
+  # Fix two missing gst_object_unref calls after gst_bin_get_by_name in 2.14.14.
+  postPatch = ''
+    substituteInPlace libpurple/media/backend-fs2.c \\
+      --replace-fail 'g_object_set(volume, "mute", active, NULL);' \\
+                     'g_object_set(volume, "mute", active, NULL); gst_object_unref(volume);' \\
+      --replace-fail 'g_object_set(volume, "volume", level/10.0, NULL);' \\
+                     'g_object_set(volume, "volume", level/10.0, NULL); gst_object_unref(volume);'
+  '';
   nativeBuildInputs = [ pkgs.pkg-config ];
-  buildInputs = [ pkgs.glib pkgs.libxml2 ];
+  buildInputs = [
+    pkgs.farstream
+    pkgs.glib
+    pkgs.gst_all_1.gst-plugins-base
+    pkgs.gst_all_1.gstreamer
+    pkgs.libxml2
+  ];
   configureFlags = [
     "--disable-gtkui"
     "--disable-consoleui"
@@ -722,8 +795,9 @@ pkgs.stdenv.mkDerivation rec {
     "--disable-sm"
     "--disable-gtkspell"
     "--disable-gevolution"
-    "--disable-gstreamer"
-    "--disable-vv"
+    "--enable-gstreamer"
+    "--with-gstreamer=1.0"
+    "--enable-vv"
     "--disable-idn"
     "--disable-meanwhile"
     "--disable-avahi"
@@ -742,6 +816,13 @@ pkgs.stdenv.mkDerivation rec {
   enableParallelBuilding = true;
 }
 """,
+        repository = "@nixpkgs",
+    )
+
+    nixpkgs_package(
+        name = "irssi",
+        attribute_path = "irssi",
+        build_file = "//third_party:irssi.BUILD",
         repository = "@nixpkgs",
     )
 

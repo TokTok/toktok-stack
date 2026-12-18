@@ -23,3 +23,14 @@ filegroup(
         "@toktok//tools/config:windows": [],
     }),
 )
+
+# The system libraries of Rust crates. Crate repositories see only the main
+# repository, so they link these instead of the Nix repositories.
+[alias(
+    name = lib,
+    actual = "@{lib}".format(lib = lib),
+    visibility = ["//visibility:public"],
+) for lib in [
+    "asound",
+    "wayland",
+]]
