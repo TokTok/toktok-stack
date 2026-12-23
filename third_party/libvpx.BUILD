@@ -1,7 +1,75 @@
+load("@bazel_skylib//rules:write_file.bzl", "write_file")
 load("@rules_cc//cc:defs.bzl", "cc_library")
 load("@toktok//third_party/yasm:build_defs.bzl", "asm_library")
+load("@toktok//tools/configure:defs.bzl", "configure_headers")
 
 REPO_ROOT = package_relative_label(":BUILD.bazel").workspace_root
+
+_VPX_TARGETS = {
+    "@toktok//tools/config:android-arm64": "arm64-linux-gcc",
+    "@toktok//tools/config:android-armv7": "generic-gnu",
+    # The iOS target of libvpx sets its own SDK and can't do simulators.
+    "@toktok//tools/config:ios-arm64": "arm64-darwin23-gcc",
+    "@toktok//tools/config:linux-arm64": "arm64-linux-gcc",
+    "@toktok//tools/config:linux-arm64-filc": "generic-gnu",
+    "@toktok//tools/config:linux-x86_64": "x86_64-linux-gcc",
+    "@toktok//tools/config:linux-x86_64-filc": "generic-gnu",
+    "@toktok//tools/config:linux-x86_64-msan": "generic-gnu",
+    "@toktok//tools/config:macos-arm64": "arm64-darwin23-gcc",
+    "@toktok//tools/config:windows-x86_64": "x86_64-win64-gcc",
+}
+
+configure_headers(
+    name = "config",
+    srcs = glob(["**/*"]),
+    outs = select({
+        cfg: {
+            "libs.mk": "libs-%s.mk" % target,
+            "vpx_config.h": "vpx_config.h",
+            "vpx_version.h": "vpx_version.h",
+        }
+        for cfg, target in _VPX_TARGETS.items()
+    }),
+    args = [
+        "--disable-avx512",
+        "--disable-docs",
+        "--disable-examples",
+        "--disable-tools",
+        "--disable-unit-tests",
+        "--disable-webm-io",
+        "--enable-error-concealment",
+        "--enable-pic",
+        "--enable-postproc",
+        "--enable-vp9-highbitdepth",
+        "--enable-vp9-postproc",
+        "--enable-vp9-temporal-denoising",
+    ] + select({
+        "@toktok//tools/config:windows": [],
+        "//conditions:default": ["--enable-shared"],
+    }) + select({
+        cfg: ["--target=" + target] + (["--as=yasm"] if target.startswith("x86_64-") else [])
+        for cfg, target in _VPX_TARGETS.items()
+    }),
+    c_headers = [
+        "vpx_config.h",
+        "vpx_version.h",
+    ],
+    configure = "configure",
+    make_targets = ["vpx_version.h"],
+    optional_outs = {
+        "vpx_config.asm": "vpx_config.asm",
+    },
+    output_groups = {
+        "asm": ["vpx_config.asm"],
+        "mk": ["libs.mk"],
+    },
+    output_prefix = "config",
+    tool_names = {
+        "diff": "@diffutils//:diff",
+        "perl": "@perl",
+        "yasm": "@yasm",
+    },
+)
 
 asm_library(
     name = "assemblies",
@@ -17,120 +85,14 @@ asm_library(
         "third_party/x86inc/x86inc.asm",
         "vpx_dsp/x86/bitdepth_conversion_sse2.asm",
         "vpx_ports/x86_abi_support.asm",
-    ] + select({
-        "@toktok//tools/config:linux": ["@toktok//third_party/libvpx:linux-x86_64/vpx_config.asm"],
-        "@toktok//tools/config:windows": ["@toktok//third_party/libvpx:windows-x86_64/vpx_config.asm"],
-    }),
+        ":config_asm",
+    ],
     archive = False,
     asmopts = [
         "-I$(GENDIR)/" + REPO_ROOT,  # Generated headers.
+        "-I$(BINDIR)/" + REPO_ROOT + "/config",
         "-I" + REPO_ROOT,
-    ] + select({
-        "@toktok//tools/config:linux-x86_64": ["-Ithird_party/libvpx/linux-x86_64"],
-        "@toktok//tools/config:windows-x86_64": ["-Ithird_party/libvpx/windows-x86_64"],
-    }),
-)
-
-CONFIGURE = """
-export PATH="$$PATH:$$PWD/$$(dirname $(execpath @diffutils//:diff))"
-export PATH="$$PATH:$$PWD/$$(dirname $(execpath @gnumake))"
-export PATH="$$PATH:$$PWD/$$(dirname $(execpath @perl))"
-export PATH="$$PATH:$$PWD/$$(dirname $(execpath @yasm))"
-if [[ "$(CC)" == /* ]]; then
-  export CC="$(CC)"
-  export CXX="$(CC)"
-else
-  export CC="$$PWD/$(CC)"
-  export CXX="$$PWD/$(CC)"
-fi
-
-cd `dirname $(execpath configure)`
-mkdir -p gcc-wrapper
-echo '"$$CC" "$$@"' > gcc-wrapper/gcc
-chmod +x gcc-wrapper/gcc
-export PATH="$$PATH:$$PWD/gcc-wrapper"
-
-./configure \
-    --disable-avx512 \
-    --disable-webm-io \
-    --enable-pic \
-    --enable-shared \
-    --enable-postproc \
-    --enable-vp9-temporal-denoising \
-    --enable-vp9-highbitdepth \
-    --enable-error-concealment \
-    --enable-internal-stats || (cat config.log && false)
-make vpx_version.h
-DIR=`pwd`
-cd -
-for i in $(OUTS); do
-  cp $$DIR/`basename $$i` $$i
-done
-"""
-
-genrule(
-    name = "config-linux-arm64",
-    srcs = glob(["**/*"]),
-    outs = [
-        "linux-arm64/libs-arm64-linux-gcc.mk",
-        "linux-arm64/vpx_config.h",
-        "linux-arm64/vpx_version.h",
     ],
-    cmd = CONFIGURE,
-    toolchains = ["@rules_cc//cc:current_cc_toolchain"],
-    tools = [
-        "@diffutils//:diff",
-        "@gnumake",
-        "@perl",
-        "@yasm",
-    ],
-)
-
-genrule(
-    name = "config-linux-x86_64",
-    srcs = glob(["**/*"]),
-    outs = [
-        "linux-x86_64/libs-x86_64-linux-gcc.mk",
-        "linux-x86_64/vpx_config.asm",
-        "linux-x86_64/vpx_config.h",
-        "linux-x86_64/vpx_version.h",
-    ],
-    cmd = CONFIGURE,
-    toolchains = ["@rules_cc//cc:current_cc_toolchain"],
-    tools = [
-        "@diffutils//:diff",
-        "@gnumake",
-        "@perl",
-        "@yasm",
-    ],
-)
-
-genrule(
-    name = "config-windows-x86_64",
-    srcs = glob(["**/*"]),
-    outs = [
-        "windows-x86_64/libs-x86_64-windows-gcc.mk",
-        "windows-x86_64/vpx_config.asm",
-        "windows-x86_64/vpx_config.h",
-        "windows-x86_64/vpx_version.h",
-    ],
-    cmd = CONFIGURE,
-    toolchains = ["@rules_cc//cc:current_cc_toolchain"],
-    tools = [
-        "@diffutils//:diff",
-        "@gnumake",
-        "@perl",
-        "@yasm",
-    ],
-)
-
-alias(
-    name = "config",
-    actual = select({
-        "@toktok//tools/config:linux-arm64": ":config-linux-arm64",
-        "@toktok//tools/config:linux-x86_64": ":config-linux-x86_64",
-        "@toktok//tools/config:windows-x86_64": ":config-windows-x86_64",
-    }),
 )
 
 RTCDS = [
@@ -141,48 +103,37 @@ RTCDS = [
 ]
 
 [genrule(
-    name = "%s_%s_rtcd" % (cpu, mod),
+    name = "%s_rtcd" % mod,
     srcs = [
         "build/make/rtcd.pl",
-        "@toktok//third_party/libvpx:libs.mk",
+        ":config_mk",
         defs,
     ],
-    outs = ["%s/%s_rtcd.h" % (cpu, mod)],
+    outs = ["%s_rtcd.h" % mod],
     cmd = " ".join([
         "$(execpath @perl)",
         "$(execpath build/make/rtcd.pl)",
-        "--arch=%s" % cpu,
         "--sym=%s_rtcd" % mod,
         "--disable-avx512",
-        "--config=$(execpath @toktok//third_party/libvpx:libs.mk)",
-        "$(execpath %s)" % defs,
-        "> $@",
-    ]),
-    tools = ["@perl"],
-) for mod, defs in RTCDS for cpu in [
-    "arm64",
-    "generic",
-    "x86_64",
-]]
-
-[genrule(
-    name = "%s_rtcd" % mod,
-    srcs = select({
-        "@toktok//tools/config:arm64": ["arm64_%s_rtcd" % mod],
+        "--config=$(execpath :config_mk)",
+    ]) + select({
+        "@toktok//tools/config:arm64": " --arch=arm64",
+        "@toktok//tools/config:armv7": " --arch=generic",
+        "@toktok//tools/config:linux-arm64-filc": " --arch=generic",
+        "@toktok//tools/config:linux-x86_64-filc": " --arch=generic",
         # msan can't see what assembly writes, so it gets the C functions.
-        "@toktok//tools/config:linux-x86_64-msan": ["generic_%s_rtcd" % mod],
-        "@toktok//tools/config:x86_64": ["x86_64_%s_rtcd" % mod],
-    }),
-    outs = ["%s_rtcd.h" % mod],
-    cmd = "cp $< $@",
-) for mod, _ in RTCDS]
+        "@toktok//tools/config:linux-x86_64-msan": " --arch=generic",
+        "@toktok//tools/config:x86_64": " --arch=x86_64",
+    }) + " $(execpath %s) > $@" % defs,
+    tools = ["@perl"],
+) for mod, defs in RTCDS]
 
 HDRS = glob(["**/*.h"]) + ["%s_rtcd.h" % mod for mod, _ in RTCDS]
 
 cc_library(
     name = "headers_private",
     hdrs = HDRS,
-    deps = ["@toktok//third_party/libvpx:vpx_config"],
+    deps = [":config"],
 )
 
 filegroup(
@@ -192,13 +143,13 @@ filegroup(
 )
 
 # Written by configure, called by ffmpeg.
-genrule(
+write_file(
     name = "vpx_config_c",
-    outs = ["vpx_config.c"],
-    cmd = """cat > $@ <<EOF
-#include "vpx/vpx_codec.h"
-const char *vpx_codec_build_config(void) { return ""; }
-EOF""",
+    out = "vpx_config.c",
+    content = [
+        '#include "vpx/vpx_codec.h"',
+        'const char *vpx_codec_build_config(void) { return ""; }',
+    ],
 )
 
 cc_library(
@@ -212,6 +163,11 @@ cc_library(
             "**/ppc/**",
             "**/x86/**",
             "vp8/encoder/mr_dissim.c",
+            # Only for --enable-internal-stats, which writes files.
+            "vp9/encoder/vp9_blockiness.c",
+            "vpx_dsp/fastssim.c",
+            "vpx_dsp/psnrhvs.c",
+            "vpx_dsp/ssim.c",
             "vpx_ports/aarch32_cpudetect.c",
             "vpx_ports/aarch64_cpudetect.c",
             "vpx_ports/loongarch_cpudetect.c",
@@ -224,6 +180,9 @@ cc_library(
             ["vp*/**/arm/**/*.c"],
             exclude = ["vpx_dsp/arm/vpx_convolve8_neon_asm.c"],
         ) + ["vpx_ports/aarch64_cpudetect.c"],
+        "@toktok//tools/config:armv7": [],
+        "@toktok//tools/config:linux-arm64-filc": [],
+        "@toktok//tools/config:linux-x86_64-filc": [],
         "@toktok//tools/config:linux-x86_64-msan": [],
         "@toktok//tools/config:x86_64": glob(
             ["vp*/**/x86/**/*.c"],
@@ -241,6 +200,15 @@ cc_library(
         "vpx/vpx_image.h",
     ],
     copts = select({
+        # Without -O2, phones are too slow for video calls.
+        "@toktok//tools/config:android": [
+            "-O2",
+            "-fvisibility=protected",
+        ],
+        "@toktok//tools/config:ios": [
+            "-O2",
+            "-fvisibility=protected",
+        ],
         "@toktok//tools/config:windows": [],
         "//conditions:default": ["-fvisibility=protected"],
     }),
@@ -251,9 +219,8 @@ cc_library(
     }),
     visibility = ["//visibility:public"],
     deps = [
+        ":config",
         ":headers_private",
         "@pthread",
-        "@toktok//third_party/libvpx:vpx_config",
-        "@toktok//third_party/libvpx:vpx_version",
     ],
 )

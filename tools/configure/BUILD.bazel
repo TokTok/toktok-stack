@@ -1,0 +1,32 @@
+load("@rules_python//python:defs.bzl", "py_binary")
+load("//third_party/python:build_defs.bzl", "mypy_test")
+load(":defs.bzl", "exec_cc_toolchain")
+
+exports_files(["defs.bzl"])
+
+exec_cc_toolchain(
+    name = "exec_cc_toolchain",
+    visibility = ["//visibility:public"],
+)
+
+py_binary(
+    name = "run_configure",
+    srcs = ["run_configure.py"],
+    data = ["pkg_config_shim.py"],
+    visibility = ["//visibility:public"],
+)
+
+py_binary(
+    name = "makefile_defs",
+    srcs = ["makefile_defs.py"],
+    visibility = ["//visibility:public"],
+)
+
+mypy_test(
+    name = "mypy_test",
+    srcs = [
+        "makefile_defs.py",
+        "pkg_config_shim.py",
+        "run_configure.py",
+    ],
+)

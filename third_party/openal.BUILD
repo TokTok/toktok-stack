@@ -1,65 +1,134 @@
 load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library", "objc_library")
+load("@toktok//tools/configure:defs.bzl", "cmake_headers")
 
 REPO_ROOT = package_relative_label(":BUILD.bazel").workspace_root
 
 COPTS = [
+    "-std=c++20",
+    "-DAL_BUILD_LIBRARY",
     "-DAL_ALEXT_PROTOTYPES",
-    "-I$(GENDIR)/third_party/openal/platform",
-    "-I" + REPO_ROOT + "/alc",
+    "-DRESTRICT=__restrict",
+    "-I" + REPO_ROOT,
     "-I" + REPO_ROOT + "/common",
+    "-I" + REPO_ROOT + "/gsl/include",
+    "-I" + REPO_ROOT + "/fmt-11.2.0/include",
     "-fexceptions",
+    "-Wno-c++11-narrowing",
+    "-Wno-deprecated-declarations",
 ] + select({
-    "@toktok//tools/config:arm64": [],
+    "@toktok//tools/config:linux-x86_64-filc": [],
     "@toktok//tools/config:x86_64": ["-msse4.1"],
+    "//conditions:default": [],
 })
 
-genrule(
-    name = "regen_config",
+cmake_headers(
+    name = "config",
     srcs = glob(["**/*"]),
-    outs = ["config.h"],
-    cmd = "cmake `dirname $(execpath CMakeLists.txt)` && cp config.h $@",
+    outs = {
+        "config.h": "config.h",
+        "config_backends.h": "config_backends.h",
+        "config_simd.h": "config_simd.h",
+        "version.h": "version.h",
+    },
+    args = [
+        "-DALSOFT_EAX=OFF",
+        "-DALSOFT_EMBED_HRTF_DATA=OFF",
+        "-DALSOFT_EXAMPLES=OFF",
+        "-DALSOFT_RTKIT=OFF",
+        "-DALSOFT_TESTS=OFF",
+        "-DALSOFT_UTILS=OFF",
+        "-DALSOFT_BACKEND_DSOUND=OFF",
+        "-DALSOFT_BACKEND_JACK=OFF",
+        "-DALSOFT_BACKEND_OBOE=OFF",
+        "-DALSOFT_BACKEND_PIPEWIRE=OFF",
+        "-DALSOFT_BACKEND_PORTAUDIO=OFF",
+        "-DALSOFT_BACKEND_PULSEAUDIO=OFF",
+        "-DALSOFT_BACKEND_QSA=OFF",
+        "-DALSOFT_BACKEND_SDL2=OFF",
+        "-DALSOFT_BACKEND_SDL3=OFF",
+        "-DALSOFT_BACKEND_SNDIO=OFF",
+        "-DALSOFT_BACKEND_SOLARIS=OFF",
+        "-DALSOFT_BACKEND_WAVE=ON",
+        "-DALSOFT_CPUEXT_NEON=OFF",
+    ] + select({
+        "@toktok//tools/config:android": [
+            "-DALSOFT_BACKEND_ALSA=OFF",
+            "-DALSOFT_BACKEND_OPENSL=ON",
+            "-DALSOFT_REQUIRE_OPENSL=ON",
+            "-DALSOFT_BACKEND_OSS=OFF",
+        ],
+        "@toktok//tools/config:freebsd": [
+            "-DALSOFT_BACKEND_ALSA=OFF",
+            "-DALSOFT_BACKEND_OSS=ON",
+            "-DALSOFT_REQUIRE_OSS=ON",
+        ],
+        "@toktok//tools/config:linux": [
+            "-DALSOFT_BACKEND_ALSA=ON",
+            "-DALSOFT_REQUIRE_ALSA=ON",
+            "-DALSOFT_BACKEND_OSS=ON",
+            "-DALSOFT_REQUIRE_OSS=ON",
+            "-DALSA_INCLUDE_DIR={pkg_include:alsa}",
+            "-DALSA_LIBRARY={pkg_lib:alsa}",
+        ],
+        "@toktok//tools/config:linux-x86_64-filc": [
+            "-DALSOFT_BACKEND_ALSA=ON",
+            "-DALSOFT_REQUIRE_ALSA=ON",
+            "-DALSOFT_BACKEND_OSS=ON",
+            "-DALSOFT_REQUIRE_OSS=ON",
+            "-DALSOFT_DLOPEN=OFF",
+            "-DALSOFT_CPUEXT_SSE=OFF",
+            "-DALSOFT_CPUEXT_SSE2=OFF",
+            "-DALSOFT_CPUEXT_SSE3=OFF",
+            "-DALSOFT_CPUEXT_SSE4_1=OFF",
+            "-DALSA_INCLUDE_DIR={pkg_include:alsa}",
+            "-DALSA_LIBRARY={pkg_lib:alsa}",
+        ],
+        "@toktok//tools/config:osx": [
+            "-DALSOFT_BACKEND_ALSA=OFF",
+            "-DALSOFT_BACKEND_COREAUDIO=ON",
+            "-DALSOFT_REQUIRE_COREAUDIO=ON",
+            "-DALSOFT_BACKEND_OSS=OFF",
+        ],
+        "@toktok//tools/config:windows": [
+            "-DALSOFT_BACKEND_ALSA=OFF",
+            "-DALSOFT_BACKEND_OSS=OFF",
+            "-DALSOFT_BACKEND_WASAPI=ON",
+            "-DALSOFT_REQUIRE_WASAPI=ON",
+            "-DALSOFT_BACKEND_WINMM=ON",
+            "-DALSOFT_REQUIRE_WINMM=ON",
+            "-DWINMM_LIBRARY=winmm",
+        ],
+    }),
+    output_prefix = "config",
+    pkg_deps = select({
+        "@toktok//tools/config:linux": {
+            "alsa": "@asound",
+        },
+        "@toktok//tools/config:linux-x86_64-filc": {
+            "alsa": "@qt_filc_x86_64//:asound",
+        },
+        "//conditions:default": {},
+    }),
 )
 
-genrule(
-    name = "version",
-    srcs = ["version.h.in"],
-    outs = ["version.h"],
-    cmd = "".join([
-        "sed -e '",
-        "s/$${LIB_VERSION}/1.20.1/;",
-        "s/$${LIB_VERSION_NUM}/1,20,1,0/;",
-        "s/$${GIT_BRANCH}/UNKNOWN/;",
-        "s/$${GIT_COMMIT_HASH}/unknown/;",
-        "' $< > $@",
-    ]),
-)
-
-cc_binary(
-    name = "bin2h",
-    srcs = ["native-tools/bin2h.c"],
-)
-
-cc_binary(
-    name = "bsincgen",
+cc_library(
+    name = "alsoft_fmt",
     srcs = [
-        "common/win_main_utf8.h",
-        "native-tools/bsincgen.c",
+        "fmt-11.2.0/src/format.cc",
+        "fmt-11.2.0/src/os.cc",
     ],
+    hdrs = glob(["fmt-11.2.0/include/fmt/*.h"]),
+    copts = [
+        "-std=c++20",
+        "-fexceptions",
+    ],
+    includes = ["fmt-11.2.0/include"],
 )
 
-genrule(
-    name = "hrtf_default",
-    srcs = ["hrtf/Default HRTF.mhr"],
-    outs = ["hrtf_default.h"],
-    cmd = "$(execpath :bin2h) '$<' '$@' hrtf_default",
-    tools = [":bin2h"],
-)
-
-genrule(
-    name = "bsinc",
-    outs = ["bsinc_inc.h"],
-    cmd = "$(execpath :bsincgen) $@",
-    tools = [":bsincgen"],
+cc_library(
+    name = "alsoft_gsl",
+    hdrs = glob(["gsl/include/gsl/*"]),
+    includes = ["gsl/include"],
 )
 
 cc_library(
@@ -68,52 +137,84 @@ cc_library(
         [
             "al/*.cpp",
             "al/*.h",
+            "al/effects/*.cpp",
+            "al/effects/*.h",
             "alc/*.cpp",
             "alc/*.h",
+            "alc/*.hpp",
             "alc/backends/*.h",
+            "alc/backends/*.hpp",
             "alc/effects/*.cpp",
             "alc/effects/*.h",
-            "alc/filters/*.cpp",
-            "alc/filters/*.h",
-            "alc/mixer/*.cpp",
-            "alc/mixer/*.h",
             "common/*.cpp",
             "common/*.h",
+            "common/*.hpp",
+            "core/*.cpp",
+            "core/*.h",
+            "core/*.hpp",
+            "core/effects/*.h",
+            "core/filters/*.cpp",
+            "core/filters/*.h",
+            "core/mixer/*.cpp",
+            "core/mixer/*.h",
         ],
         exclude = [
+            "al/eax.cpp",
+            "core/rtkit.cpp",
             "**/*_neon.*",
+            "**/*_sse*.*",
         ],
-    ) + [
+    ) + select({
+        "@toktok//tools/config:linux-x86_64-filc": [],
+        "@toktok//tools/config:x86_64": glob(["core/mixer/*_sse*.cpp"]),
+        "//conditions:default": [],
+    }) + [
         "alc/backends/base.cpp",
         "alc/backends/loopback.cpp",
         "alc/backends/null.cpp",
-        # TODO(iphydf): Make SDL2 build under docker-sandbox and enable this.
-        "alc/backends/sdl2.cpp",
         "alc/backends/wave.cpp",
-        "bsinc_inc.h",
-        "hrtf_default.h",
-        "version.h",
     ] + select({
-        "@toktok//tools/config:freebsd": [],
+        "@toktok//tools/config:android": [
+            "alc/backends/opensl.cpp",
+        ],
+        "@toktok//tools/config:freebsd": [
+            "alc/backends/oss.cpp",
+        ],
         "@toktok//tools/config:linux": [
             "alc/backends/alsa.cpp",
             "alc/backends/oss.cpp",
         ],
         "@toktok//tools/config:osx": [],
-        "@toktok//tools/config:windows": [],
+        "@toktok//tools/config:windows": [
+            "alc/backends/wasapi.cpp",
+            "alc/backends/winmm.cpp",
+        ],
     }),
     hdrs = glob(["include/AL/*.h"]),
     copts = COPTS,
-    linkopts = ["-ldl"],
+    defines = ["AL_LIBTYPE_STATIC"],
+    linkopts = select({
+        "@toktok//tools/config:android": [
+            "-ldl",
+            "-lOpenSLES",
+        ],
+        "@toktok//tools/config:windows": [
+            "-lavrt",
+            "-lole32",
+            "-luuid",
+            "-lwinmm",
+        ],
+        "//conditions:default": ["-ldl"],
+    }),
     strip_include_prefix = "include",
     deps = [
-        "@sdl2",
-        "@toktok//third_party/openal:config",
+        ":alsoft_fmt",
+        ":alsoft_gsl",
+        ":config",
     ] + select({
-        "@toktok//tools/config:freebsd": [],
         "@toktok//tools/config:linux": ["@asound"],
-        "@toktok//tools/config:osx": [],
-        "@toktok//tools/config:windows": [],
+        "@toktok//tools/config:linux-x86_64-filc": ["@qt_filc_x86_64//:asound"],
+        "//conditions:default": [],
     }),
 )
 
@@ -129,14 +230,16 @@ objc_library(
         "CoreAudio",
     ],
     deps = [
+        ":alsoft_fmt",
+        ":config",
         ":openal_generic",
-        "@toktok//third_party/openal:config",
     ],
 )
 
 alias(
     name = "openal",
     actual = select({
+        "@toktok//tools/config:android": ":openal_generic",
         "@toktok//tools/config:freebsd": ":openal_generic",
         "@toktok//tools/config:linux": ":openal_generic",
         "@toktok//tools/config:osx": ":openal_osx",

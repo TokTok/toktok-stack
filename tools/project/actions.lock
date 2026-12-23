@@ -3,19 +3,25 @@
 # Docs: https://gh.io/actions-lockfile
 version: 'v0.0.3'
 workflows:
+    '.github/workflows/cachix.yml':
+        - 'actions/checkout@v7'
+        - 'cachix/cachix-action@v17'
+        - 'cachix/install-nix-action@v31'
     '.github/workflows/ci.yml':
         - 'actions/checkout@v7'
         - 'actions/setup-python@v7'
+        - 'cachix/cachix-action@v17'
+        - 'cachix/install-nix-action@v31'
         - 'docker/build-push-action@v7'
+        - 'docker/setup-buildx-action@v4'
+    '.github/workflows/docker-image.yml':
+        - 'docker/build-push-action@v7'
+        - 'docker/login-action@v4'
         - 'docker/setup-buildx-action@v4'
     '.github/workflows/docker.yml':
         - 'actions/checkout@v7'
         - 'cachix/cachix-action@v17'
         - 'cachix/install-nix-action@v31'
-        - 'docker/build-push-action@v7'
-        - 'docker/login-action@v4'
-        - 'docker/setup-buildx-action@v4'
-        - 'ncipollo/release-action@v1'
     '.github/workflows/draft.yml': []
     'btox/.github/workflows/ci.yml':
         - 'actions/checkout@v7'
@@ -214,6 +220,10 @@ workflows:
     'hs-happy-arbitrary/.github/workflows/ci.yml': []
     'hs-happy-arbitrary/.github/workflows/draft.yml': []
     'hs-happy-arbitrary/.github/workflows/publish.yml': []
+    'hs-hic/.github/workflows/checks.yml': []
+    'hs-hic/.github/workflows/ci.yml': []
+    'hs-hic/.github/workflows/draft.yml': []
+    'hs-hic/.github/workflows/publish.yml': []
     'hs-msgpack-arbitrary/.github/workflows/checks.yml': []
     'hs-msgpack-arbitrary/.github/workflows/ci.yml': []
     'hs-msgpack-arbitrary/.github/workflows/draft.yml': []
@@ -254,16 +264,15 @@ workflows:
     'hs-toxcore/.github/workflows/ci.yml': []
     'hs-toxcore/.github/workflows/draft.yml': []
     'hs-toxcore/.github/workflows/publish.yml': []
+    'hs-toxsync/.github/workflows/checks.yml': []
+    'hs-toxsync/.github/workflows/ci.yml': []
+    'hs-toxsync/.github/workflows/draft.yml': []
+    'hs-toxsync/.github/workflows/publish.yml': []
     'jvm-toxcore-c/.github/workflows/ci.yml':
         - 'actions/checkout@v7'
         - 'docker/build-push-action@v7'
         - 'docker/setup-buildx-action@v4'
     'jvm-toxcore-c/.github/workflows/draft.yml': []
-    'nix-cache/.github/workflows/cache.yml':
-        - 'actions/checkout@v7'
-        - 'cachix/cachix-action@v17'
-        - 'cachix/install-nix-action@v31'
-    'nix-cache/.github/workflows/ci.yml': []
     'py_toxcore_c/.github/workflows/ci.yml':
         - 'actions/checkout@v7'
     'py_toxcore_c/.github/workflows/draft.yml': []
@@ -443,7 +452,7 @@ dependencies:
         repo_id: 366408409
     'subosito/flutter-action@v2':
         ref: 'v2'
-        commit: 'sha1-1a449444c387b1966244ae4d4f8c696479add0b2'
+        commit: 'sha1-65e5822761c45b7f5db6a348c78e39e77e3ff2dc'
         owner_id: 73028
         repo_id: 202116560
         uses:

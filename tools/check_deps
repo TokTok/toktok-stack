@@ -1,0 +1,613 @@
+#!/usr/bin/env python3
+"""Check pinned dependencies in toktok-stack against their latest upstream versions."""
+from __future__ import annotations
+
+import argparse
+import ast
+import concurrent.futures
+import json
+import os
+import re
+import subprocess
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+import xml.etree.ElementTree as ET
+from dataclasses import dataclass
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+HEX40_RE = re.compile(r"^[0-9a-f]{40}$")
+GITHUB_URL_RE = re.compile(
+    r"https://github\.com/([^/]+)/([^/]+?)(?:\.git)?(?:/(?:releases/download|archive(?:/refs/(?:tags|heads))?)/([^/]+))?(?:/|$)"
+)
+PRERELEASE_RE = re.compile(
+    r"(?:^|[.-])(alpha|beta|rc|dev|preview|pre|snapshot|nightly|canary)",
+    re.IGNORECASE)
+
+
+@dataclass(frozen=True)
+class Dep:
+    category: str
+    name: str
+    current: str
+    source: str
+    # Backend-specific lookup key:
+    # - bcr: module name
+    # - github-release / github-commit: "owner/repo"
+    # - crate: crate name
+    # - maven: "group:artifact"
+    # - go: module path
+    lookup: str
+    kind: str
+    repos: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class Result:
+    dep: Dep
+    latest: str | None
+    status: str  # "outdated", "ok", "error"
+    note: str = ""
+
+
+def _const_str(node: ast.AST | None) -> str | None:
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value
+    return None
+
+
+def _const_str_list(node: ast.AST | None) -> list[str]:
+    if not isinstance(node, ast.List):
+        return []
+    out: list[str] = []
+    for elt in node.elts:
+        val = _const_str(elt)
+        if val is not None:
+            out.append(val)
+    return out
+
+
+def _kw_map(call: ast.Call) -> dict[str, ast.AST]:
+    return {kw.arg: kw.value for kw in call.keywords if kw.arg is not None}
+
+
+def _call_name(call: ast.Call) -> str:
+    if isinstance(call.func, ast.Name):
+        return call.func.id
+    if isinstance(call.func, ast.Attribute) and isinstance(
+            call.func.value, ast.Name):
+        return f"{call.func.value.id}.{call.func.attr}"
+    return ""
+
+
+def _parse_github_url(url: str) -> tuple[str, str | None] | None:
+    m = GITHUB_URL_RE.match(url)
+    if not m:
+        return None
+    owner, repo, ref = m.group(1), m.group(2), m.group(3)
+    if ref is not None:
+        for ext in (".tar.gz", ".tar.xz", ".tar.bz2", ".tgz", ".zip"):
+            if ref.endswith(ext):
+                ref = ref[:-len(ext)]
+                break
+    return f"{owner}/{repo}", ref
+
+
+def _extract_module_bazel(path: Path) -> list[Dep]:
+    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    deps: list[Dep] = []
+    seen_git_crates: set[tuple[str, str]] = set()
+    overridden_bcr: dict[str, str] = {}
+
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        name = _call_name(node)
+        kw = _kw_map(node)
+        if name == "single_version_override":
+            mod = _const_str(kw.get("module_name"))
+            ver = _const_str(kw.get("version"))
+            if mod and ver:
+                overridden_bcr[mod] = ver
+
+    seen_bcr: set[str] = set()
+    overridden_non_bcr: set[str] = set()
+    seen_maven: set[tuple[str, str]] = set()
+
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        name = _call_name(node)
+        kw = _kw_map(node)
+        if name in ("git_override", "archive_override"):
+            mod = _const_str(kw.get("module_name"))
+            if mod:
+                overridden_non_bcr.add(mod)
+
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        name = _call_name(node)
+        kw = _kw_map(node)
+
+        if name == "bazel_dep":
+            mod = _const_str(kw.get("name"))
+            ver = _const_str(kw.get("version"))
+            if mod and ver and mod not in seen_bcr and mod not in overridden_non_bcr:
+                seen_bcr.add(mod)
+                deps.append(
+                    Dep(
+                        "bcr",
+                        mod,
+                        overridden_bcr.get(mod, ver),
+                        "MODULE.bazel",
+                        mod,
+                        "bcr",
+                    ))
+        elif name == "single_version_override":
+            mod = _const_str(kw.get("module_name"))
+            ver = _const_str(kw.get("version"))
+            if mod and ver and mod not in seen_bcr and mod not in overridden_non_bcr:
+                seen_bcr.add(mod)
+                deps.append(Dep("bcr", mod, ver, "MODULE.bazel", mod, "bcr"))
+        elif name == "git_override":
+            mod = _const_str(kw.get("module_name"))
+            commit = _const_str(kw.get("commit"))
+            remote = _const_str(kw.get("remote"))
+            if mod and commit and remote:
+                gh = _parse_github_url(remote)
+                if gh:
+                    deps.append(
+                        Dep(
+                            "github",
+                            f"{mod} ({gh[0]})",
+                            commit[:12],
+                            "MODULE.bazel",
+                            gh[0],
+                            "github-commit",
+                        ))
+        elif name == "archive_override":
+            mod = _const_str(kw.get("module_name"))
+            urls = _const_str_list(kw.get("urls"))
+            if mod and urls:
+                gh = _parse_github_url(urls[0])
+                if gh is not None:
+                    gh_repo, gh_ref = gh
+                    if gh_ref is not None:
+                        kind = ("github-commit" if HEX40_RE.match(gh_ref) else
+                                "github-release")
+                        cur = gh_ref[:12] if kind == "github-commit" else gh_ref
+                        deps.append(
+                            Dep(
+                                "github",
+                                f"{mod} ({gh_repo})",
+                                cur,
+                                "MODULE.bazel",
+                                gh_repo,
+                                kind,
+                            ))
+        elif name == "nix_repo.github":
+            repo_name = _const_str(kw.get("name"))
+            org = _const_str(kw.get("org"))
+            nix_repo_name = _const_str(kw.get("repo"))
+            commit = _const_str(kw.get("commit"))
+            if repo_name and org and nix_repo_name and commit:
+                full = f"{org}/{nix_repo_name}"
+                deps.append(
+                    Dep(
+                        "github",
+                        f"{repo_name} ({full})",
+                        commit[:12],
+                        "MODULE.bazel",
+                        full,
+                        "github-commit",
+                    ))
+        elif name == "crate.spec":
+            pkg = _const_str(kw.get("package"))
+            ver = _const_str(kw.get("version"))
+            git = _const_str(kw.get("git"))
+            rev = _const_str(kw.get("rev"))
+            if pkg and ver:
+                deps.append(
+                    Dep("crates", pkg, ver, "MODULE.bazel", pkg, "crate"))
+            elif git and rev:
+                gh = _parse_github_url(git)
+                if gh and (gh[0], rev) not in seen_git_crates:
+                    seen_git_crates.add((gh[0], rev))
+                    deps.append(
+                        Dep(
+                            "github",
+                            f"crate:{gh[0]}",
+                            rev[:12],
+                            "MODULE.bazel",
+                            gh[0],
+                            "github-commit",
+                        ))
+        elif name == "maven.install":
+            install_name = _const_str(kw.get("name")) or "maven"
+            artifacts = _const_str_list(kw.get("artifacts"))
+            repos = tuple(
+                _const_str_list(kw.get("repositories"))
+                or ["https://repo1.maven.org/maven2"])
+            for coord in artifacts:
+                parts = coord.split(":")
+                if len(parts) < 3:
+                    continue
+                ga = f"{parts[0]}:{parts[1]}"
+                ver = parts[-1]
+                key = (ga, ver)
+                if key in seen_maven:
+                    continue
+                seen_maven.add(key)
+                deps.append(
+                    Dep(
+                        "maven",
+                        f"{ga} [{install_name}]",
+                        ver,
+                        "MODULE.bazel",
+                        ga,
+                        "maven",
+                        repos,
+                    ))
+
+    return deps
+
+
+def _extract_non_module_deps(path: Path) -> list[Dep]:
+    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    deps: list[Dep] = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        name = _call_name(node)
+        kw = _kw_map(node)
+        if name in ("github_archive", "new_github_archive"):
+            dep_name = _const_str(kw.get("name"))
+            repo = _const_str(kw.get("repo"))
+            ver = _const_str(kw.get("version"))
+            if dep_name and repo and ver:
+                kind = "github-commit" if HEX40_RE.match(
+                    ver) else "github-release"
+                cur = ver[:12] if kind == "github-commit" else ver
+                deps.append(
+                    Dep(
+                        "github",
+                        f"{dep_name} ({repo})",
+                        cur,
+                        "non_module_deps.bzl",
+                        repo,
+                        kind,
+                    ))
+        elif name == "http_archive":
+            dep_name = _const_str(kw.get("name"))
+            urls = _const_str_list(kw.get("urls"))
+            if dep_name and urls:
+                gh = _parse_github_url(urls[0])
+                if gh is not None:
+                    gh_repo, gh_ref = gh
+                    if gh_ref is not None:
+                        kind = ("github-commit" if HEX40_RE.match(gh_ref) else
+                                "github-release")
+                        cur = gh_ref[:12] if kind == "github-commit" else gh_ref
+                        deps.append(
+                            Dep(
+                                "github",
+                                f"{dep_name} ({gh_repo})",
+                                cur,
+                                "non_module_deps.bzl",
+                                gh_repo,
+                                kind,
+                            ))
+    return deps
+
+
+def _extract_go_mod(path: Path) -> list[Dep]:
+    deps: list[Dep] = []
+    in_require = False
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if line.startswith("require ("):
+            in_require = True
+            continue
+        if in_require and line == ")":
+            in_require = False
+            continue
+        if line.startswith("require ") and not in_require:
+            line = line[len("require "):].strip()
+        elif not in_require:
+            continue
+        if not line or line.startswith("//"):
+            continue
+        is_indirect = "// indirect" in line
+        code = line.split("//", 1)[0].strip()
+        parts = code.split()
+        if len(parts) >= 2 and not is_indirect:
+            deps.append(Dep("go", parts[0], parts[1], "go.mod", parts[0],
+                            "go"))
+    return deps
+
+
+def _extract_bazelversion(path: Path) -> list[Dep]:
+    if not path.is_file():
+        return []
+    ver = path.read_text(encoding="utf-8").strip()
+    if not ver:
+        return []
+    return [
+        Dep("bazel", "bazel", ver, ".bazelversion", "bazelbuild/bazel",
+            "github-release")
+    ]
+
+
+def _github_token() -> str | None:
+    for var in ("GITHUB_TOKEN", "GH_TOKEN"):
+        val = os.environ.get(var)
+        if val:
+            return val.strip()
+    try:
+        out = subprocess.check_output(["gh", "auth", "token"],
+                                      stderr=subprocess.DEVNULL,
+                                      text=True)
+        return out.strip() or None
+    except (FileNotFoundError, subprocess.CalledProcessError):
+        return None
+
+
+def _http_get(url: str, headers: dict[str, str] | None = None) -> bytes:
+    req_headers = {"User-Agent": "toktok-stack-check-deps"}
+    if headers:
+        req_headers.update(headers)
+    req = urllib.request.Request(url, headers=req_headers)
+    with urllib.request.urlopen(req, timeout=15) as resp:
+        data: bytes = resp.read()
+        return data
+
+
+def _http_json(url: str, headers: dict[str, str] | None = None) -> object:
+    return json.loads(_http_get(url, headers=headers).decode("utf-8"))
+
+
+def _normalize_ver(ver: str) -> str:
+    return ver.lstrip("v")
+
+
+def _ver_key(ver: str) -> tuple[int, ...]:
+    return tuple(int(p) for p in re.findall(r"\d+", ver))
+
+
+def _check_bcr(dep: Dep) -> Result:
+    url = f"https://bcr.bazel.build/modules/{dep.lookup}/metadata.json"
+    data = _http_json(url)
+    if not isinstance(data, dict):
+        return Result(dep, None, "error", "invalid metadata.json")
+    versions_raw = data.get("versions")
+    yanked_raw = data.get("yanked_versions")
+    if not isinstance(versions_raw, list) or not versions_raw:
+        return Result(dep, None, "error", "no versions")
+    yanked: set[str] = set(yanked_raw.keys()) if isinstance(yanked_raw,
+                                                            dict) else set()
+    versions = [
+        v for v in versions_raw if isinstance(v, str) and v not in yanked
+    ]
+    stable = [v for v in versions if not PRERELEASE_RE.search(v)]
+    latest = stable[-1] if stable else versions[-1]
+    status = "ok" if dep.current == latest else "outdated"
+    return Result(dep, latest, status)
+
+
+def _check_github(dep: Dep, gh_headers: dict[str, str]) -> Result:
+    if dep.kind == "github-commit":
+        repo_info = _http_json(f"https://api.github.com/repos/{dep.lookup}",
+                               headers=gh_headers)
+        if not isinstance(repo_info, dict) or not isinstance(
+                repo_info.get("default_branch"), str):
+            return Result(dep, None, "error", "cannot read default_branch")
+        branch = repo_info["default_branch"]
+        commit_info = _http_json(
+            f"https://api.github.com/repos/{dep.lookup}/commits/{branch}",
+            headers=gh_headers,
+        )
+        if not isinstance(commit_info, dict) or not isinstance(
+                commit_info.get("sha"), str):
+            return Result(dep, None, "error", "cannot read commit sha")
+        latest = commit_info["sha"][:12]
+        status = "ok" if dep.current == latest else "outdated"
+        return Result(dep, latest, status, f"({branch})")
+
+    # github-release: try /releases/latest first, fall back to /tags
+    try:
+        rel = _http_json(
+            f"https://api.github.com/repos/{dep.lookup}/releases/latest",
+            headers=gh_headers,
+        )
+        if isinstance(rel, dict) and isinstance(rel.get("tag_name"), str):
+            latest = rel["tag_name"]
+            status = ("ok" if _normalize_ver(dep.current)
+                      == _normalize_ver(latest) else "outdated")
+            return Result(dep, latest, status)
+    except urllib.error.HTTPError as e:
+        if e.code != 404:
+            raise
+
+    tags = _http_json(
+        f"https://api.github.com/repos/{dep.lookup}/tags?per_page=100",
+        headers=gh_headers,
+    )
+    if isinstance(tags, list) and tags:
+        tag_names = [
+            item["name"] for item in tags
+            if isinstance(item, dict) and isinstance(item.get("name"), str)
+        ]
+        # Prefer stable tags that share the current version's leading prefix (e.g. "v" vs "2024.").
+        cur_has_v = dep.current.startswith("v")
+        candidates = ([
+            t for t in tag_names
+            if not PRERELEASE_RE.search(t) and t.startswith("v") == cur_has_v
+        ] or [t for t in tag_names if not PRERELEASE_RE.search(t)]
+                      or tag_names)
+        tag = max(candidates, key=_ver_key)
+        status = ("ok" if _normalize_ver(dep.current) == _normalize_ver(tag)
+                  else "outdated")
+        return Result(dep, tag, status, "(tag)")
+    return Result(dep, None, "error", "no releases or tags")
+
+
+def _check_crate(dep: Dep) -> Result:
+    data = _http_json(f"https://crates.io/api/v1/crates/{dep.lookup}")
+    if not isinstance(data, dict) or not isinstance(data.get("crate"), dict):
+        return Result(dep, None, "error", "invalid response")
+    crate_obj = data["crate"]
+    latest = crate_obj.get("max_stable_version") or crate_obj.get(
+        "max_version")
+    if not isinstance(latest, str):
+        return Result(dep, None, "error", "no version")
+    status = "ok" if dep.current == latest else "outdated"
+    return Result(dep, latest, status)
+
+
+def _check_maven(dep: Dep) -> Result:
+    group, artifact = dep.lookup.split(":", 1)
+    rel_path = f"{group.replace('.', '/')}/{artifact}/maven-metadata.xml"
+    last_err = ""
+    for base in dep.repos:
+        url = f"{base.rstrip('/')}/{rel_path}"
+        try:
+            xml_bytes = _http_get(url)
+        except urllib.error.HTTPError as e:
+            last_err = f"HTTP {e.code}"
+            continue
+        root = ET.fromstring(xml_bytes)
+        versions = [
+            el.text.strip()
+            for el in root.findall("./versioning/versions/version") if el.text
+        ]
+        stable = [v for v in versions if not PRERELEASE_RE.search(v)]
+        release = root.findtext("./versioning/release")
+        if stable:
+            latest = stable[-1]
+        elif release:
+            latest = release.strip()
+        elif versions:
+            latest = versions[-1]
+        else:
+            continue
+        status = "ok" if dep.current == latest else "outdated"
+        return Result(dep, latest, status)
+    return Result(dep, None, "error", last_err or "not found")
+
+
+def _escape_go_module(mod: str) -> str:
+    return "".join(f"!{ch.lower()}" if ch.isupper() else ch for ch in mod)
+
+
+def _check_go(dep: Dep) -> Result:
+    escaped = _escape_go_module(dep.lookup)
+    data = _http_json(f"https://proxy.golang.org/{escaped}/@latest")
+    if not isinstance(data, dict) or not isinstance(data.get("Version"), str):
+        return Result(dep, None, "error", "invalid response")
+    latest = data["Version"]
+    status = "ok" if dep.current == latest else "outdated"
+    return Result(dep, latest, status)
+
+
+def _check_one(dep: Dep, gh_headers: dict[str, str]) -> Result:
+    try:
+        if dep.kind == "bcr":
+            return _check_bcr(dep)
+        if dep.kind in ("github-release", "github-commit"):
+            return _check_github(dep, gh_headers)
+        if dep.kind == "crate":
+            return _check_crate(dep)
+        if dep.kind == "maven":
+            return _check_maven(dep)
+        if dep.kind == "go":
+            return _check_go(dep)
+        return Result(dep, None, "error", f"unknown kind {dep.kind}")
+    except (urllib.error.URLError, TimeoutError, ValueError,
+            ET.ParseError) as e:
+        return Result(dep, None, "error", str(e))
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--all",
+                        action="store_true",
+                        help="Show up-to-date dependencies too.")
+    parser.add_argument(
+        "--only",
+        help=
+        "Comma-separated subset of categories: bazel,bcr,github,crates,maven,go",
+    )
+    parser.add_argument("--jobs",
+                        type=int,
+                        default=16,
+                        help="Concurrent HTTP requests (default: 16).")
+    args = parser.parse_args()
+
+    deps: list[Dep] = []
+    deps.extend(_extract_bazelversion(ROOT / ".bazelversion"))
+    deps.extend(_extract_module_bazel(ROOT / "MODULE.bazel"))
+    deps.extend(
+        _extract_non_module_deps(ROOT / "tools/workspace/non_module_deps.bzl"))
+    deps.extend(_extract_go_mod(ROOT / "go.mod"))
+
+    if args.only:
+        allowed = {c.strip() for c in args.only.split(",") if c.strip()}
+        deps = [d for d in deps if d.category in allowed]
+
+    gh_headers: dict[str, str] = {"Accept": "application/vnd.github+json"}
+    token = _github_token()
+    if token:
+        gh_headers["Authorization"] = f"Bearer {token}"
+
+    results: list[Result] = []
+    with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as pool:
+        futs = [pool.submit(_check_one, d, gh_headers) for d in deps]
+        for fut in futs:
+            results.append(fut.result())
+
+    by_cat: dict[str, list[Result]] = {}
+    for res in results:
+        by_cat.setdefault(res.dep.category, []).append(res)
+
+    outdated_count = 0
+    error_count = 0
+    for cat in ("bazel", "bcr", "github", "crates", "maven", "go"):
+        rows = by_cat.get(cat, [])
+        if not rows:
+            continue
+        rows.sort(key=lambda r: r.dep.name)
+        shown = [r for r in rows if args.all or r.status != "ok"]
+        outdated_count += sum(1 for r in rows if r.status == "outdated")
+        error_count += sum(1 for r in rows if r.status == "error")
+        if not shown:
+            print(f"=== {cat} ({len(rows)} checked, all up to date) ===")
+            continue
+        print(f"=== {cat} ({len(rows)} checked) ===")
+        name_w = max(len(r.dep.name) for r in shown)
+        cur_w = max(len(r.dep.current) for r in shown)
+        for r in shown:
+            if r.status == "ok":
+                print(
+                    f"  {r.dep.name:<{name_w}}  {r.dep.current:<{cur_w}}  (up to date)"
+                )
+            elif r.status == "outdated":
+                suffix = f" {r.note}" if r.note else ""
+                print(
+                    f"  {r.dep.name:<{name_w}}  {r.dep.current:<{cur_w}}  -> {r.latest}{suffix}"
+                )
+            else:
+                print(
+                    f"  {r.dep.name:<{name_w}}  {r.dep.current:<{cur_w}}  ERROR: {r.note}"
+                )
+
+    print(
+        f"\nSummary: {len(results)} checked, {outdated_count} outdated, {error_count} errors."
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

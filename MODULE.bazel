@@ -10,9 +10,9 @@ bazel_dep(name = "rules_license", version = "1.0.0")
 
 # Core Rules
 bazel_dep(name = "bazel_skylib", version = "1.9.2")
-bazel_dep(name = "rules_cc", version = "0.2.28")
+bazel_dep(name = "rules_cc", version = "0.2.31")
 bazel_dep(name = "rules_shell", version = "0.10.0")
-bazel_dep(name = "rules_python", version = "2.5.1")
+bazel_dep(name = "rules_python", version = "2.5.2")
 single_version_override(
     module_name = "rules_python",
     patch_strip = 1,
@@ -22,18 +22,56 @@ single_version_override(
 bazel_dep(name = "rules_go", version = "0.65.0", repo_name = "io_bazel_rules_go")
 bazel_dep(name = "gazelle", version = "0.54.0", repo_name = "bazel_gazelle")
 
+single_version_override(
+    module_name = "rules_go",
+    patch_strip = 1,
+    patches = ["//third_party/patches:rules_go_cgo_objc_flags.patch"],
+)
+
 go_deps = use_extension("@bazel_gazelle//:extensions.bzl", "go_deps")
 go_deps.from_file(go_mod = "//:go.mod")
-use_repo(go_deps, "com_github_things_go_go_socks5", "org_golang_x_sync")
+go_deps.module_override(
+    patch_strip = 1,
+    patches = ["//third_party/patches:go_sqlite3_sqlcipher.patch"],
+    path = "github.com/mattn/go-sqlite3",
+)
+go_deps.module_override(
+    patch_strip = 1,
+    patches = ["//third_party/patches:org_gioui_bazel.patch"],
+    path = "gioui.org",
+)
+go_deps.module_override(
+    patch_strip = 1,
+    patches = ["//third_party/patches:org_gioui_x_bazel.patch"],
+    path = "gioui.org/x",
+)
+use_repo(
+    go_deps,
+    "com_github_godbus_dbus_v5",
+    "com_github_mattn_go_sqlite3",
+    "com_github_things_go_go_socks5",
+    "io_rsc_qr",
+    "org_gioui",
+    "org_gioui_x",
+    "org_golang_x_image",
+    "org_golang_x_sync",
+    "st_wow_git_gmp_jni",
+)
 
-bazel_dep(name = "package_metadata", version = "0.0.15")
-bazel_dep(name = "rules_kotlin", version = "2.4.21")
-bazel_dep(name = "rules_jvm_external", version = "7.2")
+bazel_dep(name = "package_metadata", version = "0.0.16")
+bazel_dep(name = "rules_kotlin", version = "2.5.0")
+bazel_dep(name = "rules_jvm_external", version = "7.3")
+bazel_dep(name = "apple_support", version = "2.9.1")
 bazel_dep(name = "rules_apple", version = "5.4.0", repo_name = "build_bazel_rules_apple")
 bazel_dep(name = "rules_swift", version = "4.3.0", repo_name = "build_bazel_rules_swift")
 
 # Rust
 bazel_dep(name = "rules_rust", version = "0.70.0")
+single_version_override(
+    module_name = "rules_rust",
+    patch_strip = 1,
+    patches = ["//third_party/patches:rules_rust_windows_gnu_lib_name.patch"],
+)
 
 # Rust bindgen
 bazel_dep(name = "rules_rust_bindgen", version = "0.70.0")
@@ -50,11 +88,15 @@ archive_override(
 )
 
 bazel_dep(name = "toolchains_zig_cc", version = "5.0.0")
-
-# TODO(iphydf): Remove once Zer0-One/toolchains_zig_cc releases the libc++ headers fix.
 git_override(
     module_name = "toolchains_zig_cc",
+    # Update to the latest commit whenever it works.
     commit = "b375a052bd1c9baa440115d32ddc4cc48d0e6d5a",
+    patch_strip = 1,
+    patches = [
+        "//third_party/patches:toolchains_zig_cc_host_gcc.patch",
+        "//third_party/patches:toolchains_zig_cc_libcxx_wstring_fstream.patch",
+    ],
     remote = "https://github.com/Zer0-One/toolchains_zig_cc.git",
 )
 
@@ -114,10 +156,10 @@ bazel_dep(name = "rules_nixpkgs_nodejs", version = "0.14.2")
 nix_repo = use_extension("@rules_nixpkgs_core//extensions:repository.bzl", "nix_repo")
 nix_repo.github(
     name = "nixpkgs",
-    commit = "619c39f6eac5d1ed6b8f073a9414baf7034b2356",
+    commit = "5845f98838c97f955775009bea141c8e442b692c",
     org = "NixOS",
     repo = "nixpkgs",
-    sha256 = "b1af5b18aae6ef19902ca9682f5fdd326af9192cb0b2934165ef9a5debebb31d",
+    sha256 = "cf9ad1cfd51ecaec2a429b4be0db4796f9a780d153ec32610b133d08101163ca",
 )
 use_repo(nix_repo, "nixpkgs")
 
@@ -202,12 +244,23 @@ archive_override(
     urls = ["https://github.com/abseil/abseil-cpp/archive/0af60461e6479f86cfe9c6a565979137c9aa3fac.tar.gz"],
 )
 
-# Newer boringssl declares ASN1_STRING_get_length, which curl 8.23.0 defines too.
-bazel_dep(name = "boringssl", version = "0.20260616.0")
-bazel_dep(name = "bzip2", version = "1.0.8.bcr.4")
-bazel_dep(name = "curl", version = "8.23.0")
+bazel_dep(name = "boringssl", version = "0.20261208.0")
+bazel_dep(name = "bzip2", version = "1.0.8.bcr.5")
+bazel_dep(name = "curl", version = "8.24.0.bcr.1")
+single_version_override(
+    module_name = "curl",
+    patch_strip = 1,
+    patches = ["//third_party/patches:curl_windows_gnu.patch"],
+)
+
 bazel_dep(name = "cython", version = "3.2.8", repo_name = "cython")
 bazel_dep(name = "ftxui", version = "7.0.3")
+single_version_override(
+    module_name = "ftxui",
+    patch_strip = 1,
+    patches = ["//third_party/patches:ftxui_musl.patch"],
+)
+
 bazel_dep(name = "google_benchmark", version = "1.10.0", repo_name = "benchmark")
 single_version_override(
     module_name = "google_benchmark",
@@ -226,8 +279,17 @@ archive_override(
     urls = ["https://github.com/hyperrealm/libconfig/releases/download/v1.7.3/libconfig-1.7.3.tar.gz"],
 )
 
-bazel_dep(name = "nlohmann_json", version = "3.12.0.bcr.2", repo_name = "json")
-bazel_dep(name = "pcre2", version = "10.49")
+bazel_dep(name = "nlohmann_json", version = "3.12.0.bcr.3", repo_name = "json")
+
+# Only for Windows. We have OpenSSL from nixpkgs for the others.
+bazel_dep(name = "openssl", version = "4.1.1.bcr.2", repo_name = "openssl_windows")
+single_version_override(
+    module_name = "openssl",
+    patch_strip = 1,
+    patches = ["//third_party/patches:openssl_windows_bcrypt.patch"],
+)
+
+bazel_dep(name = "pcre2", version = "10.50")
 bazel_dep(name = "protobuf", version = "36.2")
 bazel_dep(name = "rules_java", version = "9.9.0")
 bazel_dep(name = "zlib", version = "1.4")
@@ -235,7 +297,26 @@ bazel_dep(name = "zlib", version = "1.4")
 # Note: libzmq, libvpx, ffmpeg are not in BCR or require complex setup, keeping in non_module_deps for now.
 
 nix_cc = use_extension("//tools/workspace:nix_cc.bzl", "nix_cc")
-use_repo(nix_cc, "nixpkgs_cc_msan_toolchain", "nixpkgs_cc_msan_toolchain_toolchains", "nixpkgs_cc_toolchain", "nixpkgs_cc_toolchain_toolchains", "nixpkgs_cc_x86_32_toolchain", "nixpkgs_cc_x86_32_toolchain_toolchains")
+use_repo(nix_cc, "nixpkgs_cc_filc_arm64_toolchain", "nixpkgs_cc_filc_arm64_toolchain_toolchains", "nixpkgs_cc_filc_toolchain", "nixpkgs_cc_filc_toolchain_toolchains", "nixpkgs_cc_msan_toolchain", "nixpkgs_cc_msan_toolchain_toolchains", "nixpkgs_cc_toolchain", "nixpkgs_cc_toolchain_toolchains", "nixpkgs_cc_x86_32_toolchain", "nixpkgs_cc_x86_32_toolchain_toolchains")
+
+nix_android = use_extension("//tools/workspace:nix_android.bzl", "nix_android")
+use_repo(
+    nix_android,
+    "android_arm64_ghc_nixpkgs",
+    "android_arm64_ghc_nixpkgs_toolchain",
+    "android_arm64_ghc_runtime_libs",
+    "android_arm64_libs",
+    "android_armv7_ghc_nixpkgs",
+    "android_armv7_ghc_nixpkgs_toolchain",
+    "android_armv7_ghc_runtime_libs",
+    "android_armv7_libs",
+    "android_sdk",
+    "hatter_android_libs",
+    "nixpkgs_cc_android_arm64_toolchain",
+    "nixpkgs_cc_android_arm64_toolchain_toolchains",
+    "nixpkgs_cc_android_armv7_toolchain",
+    "nixpkgs_cc_android_armv7_toolchain_toolchains",
+)
 
 nix_java = use_extension("//tools/workspace:nix_java.bzl", "nix_java")
 use_repo(nix_java, "nixpkgs_java", "nixpkgs_java_toolchain")
@@ -247,7 +328,7 @@ nix_python = use_extension("//tools/workspace:nix_python.bzl", "nix_python")
 use_repo(nix_python, "nixpkgs_python_asan_toolchain", "nixpkgs_python_asan_toolchain_python3", "nixpkgs_python_msan_toolchain", "nixpkgs_python_msan_toolchain_python3", "nixpkgs_python_toolchain", "nixpkgs_python_ubsan_toolchain", "nixpkgs_python_ubsan_toolchain_python3")
 
 nix_rust = use_extension("//tools/workspace:nix_rust.bzl", "nix_rust")
-use_repo(nix_rust, "nixpkgs_bindgen", "nixpkgs_libclang", "nixpkgs_libllvm", "nixpkgs_librustc_driver", "nixpkgs_rust", "nixpkgs_rust_toolchain")
+use_repo(nix_rust, "nixpkgs_bindgen", "nixpkgs_libclang", "nixpkgs_libllvm", "nixpkgs_librustc_driver", "nixpkgs_rust", "nixpkgs_rust_android_arm64", "nixpkgs_rust_toolchain", "nixpkgs_rust_windows_x86_64")
 
 # Fallback Rust toolchain for non-nix builds (e.g., the local-build CI job).
 # Must be recent enough to compile our crate-universe deps (edition 2024, const
@@ -268,6 +349,10 @@ register_toolchains("@nixpkgs_cc_toolchain_toolchains//:all")
 
 register_toolchains("@nixpkgs_cc_x86_32_toolchain_toolchains//:all")
 
+register_toolchains("@nixpkgs_cc_android_arm64_toolchain_toolchains//:all")
+
+register_toolchains("@nixpkgs_cc_android_armv7_toolchain_toolchains//:all")
+
 register_toolchains("@nixpkgs_go_toolchains//:all")
 
 register_toolchains("@nixpkgs_java_toolchain//:all")
@@ -276,7 +361,11 @@ register_toolchains("@nixpkgs_python_toolchain//:all")
 
 register_toolchains("@nixpkgs_rust_toolchain//:all")
 
-# Registered after the nix toolchain so the nix one wins under --config=nix
+register_toolchains("//third_party/rust:android_arm64_toolchain")
+
+register_toolchains("//third_party/rust:windows_x86_64_toolchain")
+
+# Registered after the nix toolchain so the nix one wins on Linux
 # (more specific exec constraints). Non-nix builds fall through to this.
 register_toolchains("@rust_toolchains//:all")
 
@@ -284,7 +373,20 @@ register_toolchains("@nixpkgs_bindgen//:toolchain")
 
 register_toolchains("@rules_haskell_ghc_nixpkgs_toolchain//:all")
 
+register_toolchains("@android_arm64_ghc_nixpkgs_toolchain//:all")
+
+register_toolchains("@android_armv7_ghc_nixpkgs_toolchain//:all")
+
 crate = use_extension("@rules_rust//crate_universe:extension.bzl", "crate", isolate = True)
+crate.spec(
+    features = ["native-activity"],
+    package = "android-activity",
+    version = "0.6.0",
+)
+crate.spec(
+    package = "android_logger",
+    version = "0.14.1",
+)
 crate.spec(
     package = "anyhow",
     version = "1.0.100",
@@ -294,41 +396,42 @@ crate.spec(
     version = "0.22.1",
 )
 
-# TODO(iphydf): Switch to upstream once https://github.com/project-blinc/Blinc/pull/99,
-# https://github.com/project-blinc/Blinc/pull/100,
-# https://github.com/project-blinc/Blinc/pull/101,
-# https://github.com/project-blinc/Blinc/pull/102 and
-# https://github.com/project-blinc/Blinc/pull/103 are in.
+# TODO(iphydf): Use a release once there is one after 0.6.0.
 crate.spec(
-    git = "https://github.com/iphydf/Blinc",
+    git = "https://github.com/project-blinc/Blinc",
     package = "blinc_animation",
-    rev = "8c1eb162d8cdb3ca989b6639cfd7d1c47292879f",
+    rev = "30f830a01ffc3b49f2731067129a5fee678c328e",
 )
 crate.spec(
-    features = ["dialogs"],
-    git = "https://github.com/iphydf/Blinc",
+    features = ["android"],
+    git = "https://github.com/project-blinc/Blinc",
     package = "blinc_app",
-    rev = "8c1eb162d8cdb3ca989b6639cfd7d1c47292879f",
+    rev = "30f830a01ffc3b49f2731067129a5fee678c328e",
 )
 crate.spec(
-    git = "https://github.com/iphydf/Blinc",
+    git = "https://github.com/project-blinc/Blinc",
     package = "blinc_core",
-    rev = "8c1eb162d8cdb3ca989b6639cfd7d1c47292879f",
+    rev = "30f830a01ffc3b49f2731067129a5fee678c328e",
 )
 crate.spec(
-    git = "https://github.com/iphydf/Blinc",
+    git = "https://github.com/project-blinc/Blinc",
     package = "blinc_icons",
-    rev = "8c1eb162d8cdb3ca989b6639cfd7d1c47292879f",
+    rev = "30f830a01ffc3b49f2731067129a5fee678c328e",
 )
 crate.spec(
-    git = "https://github.com/iphydf/Blinc",
+    git = "https://github.com/project-blinc/Blinc",
     package = "blinc_layout",
-    rev = "8c1eb162d8cdb3ca989b6639cfd7d1c47292879f",
+    rev = "30f830a01ffc3b49f2731067129a5fee678c328e",
 )
 crate.spec(
-    git = "https://github.com/iphydf/Blinc",
+    git = "https://github.com/project-blinc/Blinc",
+    package = "blinc_platform_android",
+    rev = "30f830a01ffc3b49f2731067129a5fee678c328e",
+)
+crate.spec(
+    git = "https://github.com/project-blinc/Blinc",
     package = "blinc_theme",
-    rev = "8c1eb162d8cdb3ca989b6639cfd7d1c47292879f",
+    rev = "30f830a01ffc3b49f2731067129a5fee678c328e",
 )
 crate.spec(
     features = ["serde"],
@@ -395,6 +498,23 @@ crate.spec(
     version = "0.14.0",
 )
 crate.spec(
+    package = "jni",
+    version = "0.21.1",
+)
+crate.spec(
+    package = "log",
+    version = "0.4.27",
+)
+crate.spec(
+    default_features = False,
+    features = [
+        "api-level-28",
+        "audio",
+    ],
+    package = "ndk",
+    version = "0.9.0",
+)
+crate.spec(
     package = "petgraph",
     version = "0.8.3",
 )
@@ -437,6 +557,10 @@ crate.spec(
 crate.spec(
     package = "resvg",
     version = "0.45.1",
+)
+crate.spec(
+    package = "rfd",
+    version = "0.15.4",
 )
 crate.spec(
     default_features = False,
@@ -514,10 +638,42 @@ crate.annotation(
     rustc_flags = ["-ldylib=asound"],
     deps = ["@@//third_party:asound"],
 )
+crate.annotation_select(
+    crate = "blinc_app",
+    crate_features = [
+        "dialogs",
+        "rfd",
+    ],
+    triples = [
+        "aarch64-apple-darwin",
+        "aarch64-unknown-linux-gnu",
+        "x86_64-pc-windows-gnu",
+        "x86_64-unknown-linux-gnu",
+        "x86_64-unknown-nixos-gnu",
+    ],
+    deps = ["@crates//:rfd"],
+)
 crate.annotation(
     crate = "blinc_icons",
     # build.rs writes to src/icons.rs, which is already checked in.
     gen_build_script = "off",
+)
+crate.annotation(
+    additive_build_file = "//third_party/blinc:platform_android.BUILD",
+    crate = "blinc_platform_android",
+    extra_aliased_targets = {
+        "blinc_platform_android_kotlin": "kotlin_templates",
+    },
+)
+crate.annotation(
+    crate = "khronos_api",
+    patch_args = ["-p1"],
+    patches = ["@@//third_party/patches:khronos_api_relative_paths.patch"],
+)
+crate.annotation_select(
+    crate = "ndk-sys",
+    triples = ["aarch64-linux-android"],
+    deps = ["@@//third_party/android:aaudio_api28"],
 )
 crate.annotation(
     crate = "v4l2-sys-mit",
@@ -529,8 +685,35 @@ crate.annotation(
     gen_build_script = "off",
     deps = ["@@//third_party:wayland"],
 )
+crate.annotation(
+    build_script_env = {"WINAPI_NO_BUNDLED_LIBRARIES": "1"},
+    crate = "winapi",
+)
+crate.annotation(
+    build_script_env = {"WINAPI_NO_BUNDLED_LIBRARIES": "1"},
+    crate = "winapi-x86_64-pc-windows-gnu",
+)
+crate.annotation(
+    additive_build_file = "@@//third_party/rust:windows_x86_64_gnu.BUILD",
+    crate = "windows_x86_64_gnu",
+    gen_build_script = "off",
+    deps = [":windows_import_lib"],
+)
+crate.render_config(
+    platforms_template = "@@//third_party/rust/platform:{triple}",
+)
 crate.from_specs(
     host_tools = "@nixpkgs_rust//:BUILD.bazel",
+    supported_platform_triples = [
+        "aarch64-apple-darwin",
+        "aarch64-linux-android",
+        "aarch64-unknown-linux-gnu",
+        "wasm32-unknown-unknown",
+        "wasm32-wasip1",
+        "x86_64-pc-windows-gnu",
+        "x86_64-unknown-linux-gnu",
+        "x86_64-unknown-nixos-gnu",
+    ],
 )
 use_repo(crate, "crates")
 
@@ -558,7 +741,7 @@ use_repo(toolchains, "zig_sdk")
 maven = use_extension("@rules_jvm_external//:extensions.bzl", "maven")
 maven.install(
     artifacts = [
-        "org.jetbrains.kotlin:kotlin-test-junit:2.3.21",
+        "org.jetbrains.kotlin:kotlin-test-junit:2.5.0",
         "org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0",
     ],
     repositories = [
@@ -569,7 +752,7 @@ maven.artifact(
     testonly = True,
     artifact = "kotlin-test-junit",
     group = "org.jetbrains.kotlin",
-    version = "2.3.21",
+    version = "2.5.0",
 )
 use_repo(maven, "maven")
 
@@ -582,13 +765,16 @@ maven.install(
         "androidx.sqlite:sqlite-bundled:2.7.1",
         "com.google.zxing:core:3.5.4",
         "org.jetbrains.compose.desktop:desktop-jvm-linux-x64:1.12.2",
+        "org.jetbrains.compose.desktop:desktop-jvm-macos-arm64:1.12.2",
+        "org.jetbrains.compose.desktop:desktop-jvm-macos-x64:1.12.2",
+        "org.jetbrains.compose.desktop:desktop-jvm-windows-x64:1.12.2",
         "org.jetbrains.compose.foundation:foundation:1.12.2",
         "org.jetbrains.compose.material3:material3:1.9.0",
         "org.jetbrains.compose.material:material-icons-core:1.7.3",
         "org.jetbrains.compose.runtime:runtime:1.12.2",
         "org.jetbrains.compose.ui:ui:1.12.2",
-        "org.jetbrains.kotlin:kotlin-compose-compiler-plugin-embeddable:2.4.21",
-        "org.jetbrains.kotlin:kotlin-test-junit:2.4.21",
+        "org.jetbrains.kotlin:kotlin-compose-compiler-plugin-embeddable:2.5.0",
+        "org.jetbrains.kotlin:kotlin-test-junit:2.5.0",
         "org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0",
         "org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.11.0",
     ],
@@ -671,6 +857,218 @@ maven.override(
 )
 use_repo(maven, "ktox_maven")
 
+# kTox (jvm-toxcore-c/apps/client): AndroidX Compose + SQLCipher AARs.
+# Pin after changing it: bazel run @unpinned_ktox_android_maven//:pin
+maven.install(
+    name = "ktox_android_maven",
+    aar_import_bzl_label = "@@//tools/android:defs.bzl",
+    artifacts = [
+        "androidx.activity:activity:1.13.0",
+        "androidx.activity:activity-compose:1.13.0",
+        "androidx.activity:activity-ktx:1.13.0",
+        "androidx.collection:collection:1.5.0",
+        "androidx.collection:collection-jvm:1.5.0",
+        "androidx.compose.foundation:foundation-android:1.12.1",
+        "androidx.compose.material3:material3-android:1.4.0",
+        "androidx.compose.material:material-icons-core-android:1.7.6",
+        "androidx.compose.runtime:runtime:1.12.1",
+        "androidx.compose.runtime:runtime-android:1.12.1",
+        "androidx.compose.ui:ui:1.12.1",
+        "androidx.compose.ui:ui-android:1.12.1",
+        "androidx.compose.ui:ui-geometry:1.12.1",
+        "androidx.compose.ui:ui-graphics:1.12.1",
+        "androidx.compose.ui:ui-text:1.12.1",
+        "androidx.compose.ui:ui-unit:1.12.1",
+        "androidx.compose.ui:ui-util:1.12.1",
+        "androidx.lifecycle:lifecycle-common:2.9.4",
+        "androidx.lifecycle:lifecycle-common-jvm:2.9.4",
+        "androidx.lifecycle:lifecycle-runtime:2.9.4",
+        "androidx.lifecycle:lifecycle-runtime-android:2.9.4",
+        "androidx.lifecycle:lifecycle-runtime-ktx:2.9.4",
+        "androidx.lifecycle:lifecycle-viewmodel:2.9.4",
+        "androidx.lifecycle:lifecycle-viewmodel-android:2.9.4",
+        "androidx.lifecycle:lifecycle-viewmodel-ktx:2.9.4",
+        "androidx.lifecycle:lifecycle-viewmodel-savedstate:2.9.4",
+        "androidx.savedstate:savedstate:1.3.2",
+        "androidx.savedstate:savedstate-ktx:1.3.2",
+        "androidx.sqlite:sqlite:2.7.1",
+        "androidx.sqlite:sqlite-android:2.7.1",
+        "androidx.sqlite:sqlite-bundled:2.7.1",
+        "androidx.sqlite:sqlite-bundled-android:2.7.1",
+        "androidx.sqlite:sqlite-framework-android:2.7.1",
+        "com.google.zxing:core:3.5.4",
+        "net.zetetic:sqlcipher-android:4.22.0",
+        "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0",
+        "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.11.0",
+    ],
+    excluded_artifacts = [
+        "androidx.compose.runtime:runtime-annotation-jvm",
+    ],
+    lock_file = "//jvm-toxcore-c/apps/client:ktox_android_maven_install.json",
+    repositories = [
+        "https://maven.google.com",
+        "https://repo1.maven.org/maven2",
+    ],
+    use_starlark_android_rules = True,
+    version_conflict_policy = "pinned",
+)
+
+# Share rules_kotlin's stdlib with jvm-toxcore-c / toxsync so R8 doesn't see
+# duplicate kotlin-stdlib classes from Maven and @rules_kotlin.
+[
+    maven.override(
+        name = "ktox_android_maven",
+        coordinates = "org.jetbrains.kotlin:" + artifact,
+        target = "@rules_kotlin//kotlin/compiler:" + artifact,
+    )
+    for artifact in [
+        "kotlin-stdlib",
+        "kotlin-stdlib-jdk7",
+        "kotlin-stdlib-jdk8",
+    ]
+]
+
+# Redirect multiplatform root artifacts (empty stubs whose shared http_file
+# repos are pinned with Gradle's desktop checksums in ktox_maven) to their
+# concrete Android/JVM variants.
+[
+    maven.override(
+        name = "ktox_android_maven",
+        coordinates = root,
+        target = "@ktox_android_maven//:" + concrete.replace(".", "_").replace(":", "_").replace("-", "_"),
+    )
+    for root, concrete in [
+        ("androidx.annotation:annotation", "androidx.annotation:annotation-jvm"),
+        ("androidx.collection:collection", "androidx.collection:collection-jvm"),
+        ("androidx.compose.runtime:runtime", "androidx.compose.runtime:runtime-android"),
+        ("androidx.compose.runtime:runtime-annotation", "androidx.compose.runtime:runtime-annotation-android"),
+        ("androidx.compose.runtime:runtime-retain", "androidx.compose.runtime:runtime-retain-android"),
+        ("androidx.compose.runtime:runtime-saveable", "androidx.compose.runtime:runtime-saveable-android"),
+        ("androidx.sqlite:sqlite", "androidx.sqlite:sqlite-android"),
+        ("androidx.sqlite:sqlite-bundled", "androidx.sqlite:sqlite-bundled-android"),
+        ("org.jetbrains.kotlinx:kotlinx-coroutines-core", "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm"),
+        ("org.jetbrains.kotlinx:kotlinx-serialization-core", "org.jetbrains.kotlinx:kotlinx-serialization-core-jvm"),
+    ]
+]
+
+use_repo(maven, "ktox_android_maven", "unpinned_ktox_android_maven")
+
+# NitroUI Android AARs (shared by NitroUI apps such as js-tox).
+maven.install(
+    name = "nitroui_android_maven",
+    aar_import_bzl_label = "@@//tools/android:defs.bzl",
+    artifacts = [
+        "androidx.activity:activity:1.10.1",
+        "androidx.activity:activity-ktx:1.10.1",
+        "androidx.annotation:annotation:1.9.1",
+        "androidx.appcompat:appcompat:1.8.0",
+        "androidx.collection:collection-ktx:1.4.2",
+        "androidx.core:core-splashscreen:1.2.0",
+        "androidx.dynamicanimation:dynamicanimation:1.1.0",
+        "androidx.emoji2:emoji2:1.3.0",
+        "androidx.exifinterface:exifinterface:1.4.2",
+        "androidx.fragment:fragment-ktx:1.8.9",
+        "androidx.lifecycle:lifecycle-common:2.6.2",
+        "androidx.lifecycle:lifecycle-process:2.6.2",
+        "androidx.lifecycle:lifecycle-runtime:2.6.2",
+        "androidx.recyclerview:recyclerview:1.4.0",
+        "androidx.swiperefreshlayout:swiperefreshlayout:1.2.0",
+        "androidx.transition:transition:1.7.0",
+        "com.facebook.fbjni:fbjni:0.7.0",
+        "com.facebook.soloader:nativeloader:0.10.5",
+        "com.facebook.yoga:proguard-annotations:1.19.0",
+        "com.google.android.material:material:1.14.0",
+        "com.tencent:mmkv-shared:2.4.2",
+        "org.chromium.net:cronet-embedded:143.7445.0",
+        "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2",
+        "org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1",
+    ],
+    repositories = [
+        "https://maven.google.com",
+        "https://repo1.maven.org/maven2",
+    ],
+    use_starlark_android_rules = True,
+    version_conflict_policy = "pinned",
+)
+
+[
+    maven.override(
+        name = "nitroui_android_maven",
+        coordinates = "org.jetbrains.kotlin:" + artifact,
+        target = "@rules_kotlin//kotlin/compiler:" + artifact,
+    )
+    for artifact in [
+        "kotlin-stdlib",
+        "kotlin-stdlib-jdk7",
+        "kotlin-stdlib-jdk8",
+    ]
+]
+
+use_repo(maven, "nitroui_android_maven")
+
+# Shared AndroidX Maven artifacts used across Android clients (qtox, pytox, rtox).
+maven.install(
+    name = "android_maven",
+    aar_import_bzl_label = "@@//tools/android:defs.bzl",
+    artifacts = [
+        "androidx.core:core:1.16.0",
+        "androidx.core:core-ktx:1.16.0",
+    ],
+    repositories = [
+        "https://maven.google.com",
+        "https://repo1.maven.org/maven2",
+    ],
+    use_starlark_android_rules = True,
+)
+
+[
+    maven.override(
+        name = "android_maven",
+        coordinates = "org.jetbrains.kotlin:" + artifact,
+        target = "@rules_kotlin//kotlin/compiler:" + artifact,
+    )
+    for artifact in [
+        "kotlin-stdlib",
+        "kotlin-stdlib-jdk7",
+        "kotlin-stdlib-jdk8",
+    ]
+]
+
+use_repo(maven, "android_maven")
+
+nitroui = use_extension("//tools/workspace:nitroui.bzl", "nitroui")
+nitroui.app(
+    name = "jstox_node_modules",
+    package_json = "//js-toxcore-c/apps/client:package.json",
+    root_package_json = "//js-toxcore-c:package.json",
+)
+nitroui.linux_host(
+    name = "nitro_ui_linux",
+    path = "third_party/nitro-ui-desktop",
+)
+use_repo(nitroui, "jstox_node_modules", "nitro_ui_linux", "nitroui_linux_tools")
+
+p4a = use_extension("//tools/workspace:p4a.bzl", "p4a")
+p4a.runtime(
+    name = "pytox_p4a_runtime",
+    requirements = [
+        "python3",
+        "kivy==2.3.1",
+        "pillow",
+        "segno",
+        "pyjnius",
+        "android",
+    ],
+)
+use_repo(p4a, "p4a_tools", "pytox_p4a_runtime")
+
+flutter = use_extension("//tools/workspace:flutter.bzl", "flutter")
+flutter.app(
+    name = "btox_deps",
+    pubspec = "//btox:pubspec.yaml",
+)
+use_repo(flutter, "btox_deps", "btox_deps_linux", "flutter_linux_tools", "flutter_tools")
+
 register_toolchains("//tools/kotlin:kotlin_toolchain")
 
 # Non-module deps (legacy WORKSPACE deps)
@@ -682,6 +1080,7 @@ use_repo(
     "autoconf",
     "automake",
     "bash",
+    "bun",
     "certifi",
     "chardet",
     "cmake",
@@ -691,13 +1090,13 @@ use_repo(
     "ffmpeg",
     "ffnvcodec",
     "gettext",
+    "gio_linux",
     "git",
     "gl",
     "gl.out",
     "glib",
     "glvnd",
     "glvnd.out",
-    "gmp",
     "gnumake",
     "gstreamer",
     "haskellPackages.alex",
@@ -708,11 +1107,14 @@ use_repo(
     "irssi",
     "jdk21",
     "kimageformats",
+    "kivy_roboto_fonts",
     "lean4",
+    "lean4_runtime",
     "libbacktrace",
     "libcap",
     "libexif",
     "libgl",
+    "libpulseaudio",
     "libpurple",
     "libqrencode",
     "libsodium",
@@ -725,11 +1127,13 @@ use_repo(
     "llvm_symbolizer",
     "m4",
     "mesa",
+    "miniaudio",
     "mypy",
     "mypy_extensions",
     "nasm",
     "ncurses",
-    "nix_glibc_rt",
+    "ninja",
+    "noto_emoji_fonts",
     "openal",
     "openh264",
     "openssl",
@@ -742,15 +1146,20 @@ use_repo(
     "pthread",
     "python3",
     "python3_config",
+    "python3_fonttools",
     "python3_kivy",
+    "qt_filc_arm64",
+    "qt_filc_x86_64",
     "qt_nix",
     "requests",
     "rules_haskell_ghc_nixpkgs",
     "rules_haskell_ghc_nixpkgs_toolchain",
     "sdl2",
     "simdjson",
+    "speexdsp",
     "sqlcipher",
     "tcl",
+    "test_fonts",
     "typeshed",
     "typing_extensions",
     "urllib3",
@@ -773,17 +1182,43 @@ use_repo(
 )
 
 # Qt
-bazel_dep(name = "rules_qt", version = "0.0.8")
-git_override(
+bazel_dep(name = "rules_qt", version = "0.1.1")
+single_version_override(
     module_name = "rules_qt",
-    commit = "8b4d1faecc3c03eb2bcf2e1499bca33e310bc859",
-    remote = "https://github.com/Vertexwahn/rules_qt6.git",
+    patch_strip = 1,
+    patches = [
+        "//third_party/patches:rules_qt_android.patch",
+        "//third_party/patches:rules_qt_filc.patch",
+        "//third_party/patches:rules_qt_linux_gl.patch",
+        "//third_party/patches:rules_qt_qmllint.patch",
+        "//third_party/patches:rules_qt_repc_library.patch",
+    ],
 )
 
-# We take Qt from Nix rather than download it.
+# We take Qt from Nix on Linux, and Qt's official prebuilts on Windows
+# (win64_llvm_mingw matching @zig_sdk) and Android (arm64_v8a + armv7).
+qt_windows = use_extension("//tools/workspace:qt_windows.bzl", "qt_windows")
+use_repo(qt_windows, "qt_windows_mingw")
+
+qt_android = use_extension("//tools/workspace:qt_android.bzl", "qt_android")
+use_repo(qt_android, "qt_android_arm64", "qt_android_armv7")
+
 qt = use_extension("@rules_qt//extension:qt.bzl", "fetch")
 
 override_repo(
     qt,
+    qt_android_arm64 = "qt_android_arm64",
+    qt_android_armv7 = "qt_android_armv7",
+    qt_filc_arm64 = "qt_filc_arm64",
+    qt_filc_x86_64 = "qt_filc_x86_64",
     qt_linux_x86_64 = "qt_nix",
+    qt_windows_x86_64 = "qt_windows_mingw",
+)
+
+register_toolchains(
+    "//third_party/qt:qt_linux_to_android_arm64_toolchain",
+    "//third_party/qt:qt_linux_to_android_armv7_toolchain",
+    "//third_party/qt:qt_linux_to_filc_arm64_toolchain",
+    "//third_party/qt:qt_linux_to_filc_x86_64_toolchain",
+    "//third_party/qt:qt_linux_to_windows_toolchain",
 )

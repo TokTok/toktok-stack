@@ -1,0 +1,44 @@
+---
+name: docker-image
+
+# Reusable workflow to build (and optionally push) a toxchat/toktok-stack image.
+on:
+  workflow_call:
+    inputs:
+      file:
+        required: true
+        type: string
+      tag:
+        required: true
+        type: string
+      push:
+        default: false
+        type: boolean
+    secrets:
+      DOCKERHUB_USERNAME:
+        required: false
+      DOCKERHUB_TOKEN:
+        required: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Use fewer random bits in addresses
+        run: sudo sysctl -w vm.mmap_rnd_bits=28
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+      - if: inputs.push
+        name: Login to DockerHub
+        uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Build toxchat/toktok-stack:${{ inputs.tag }}
+        uses: docker/build-push-action@v7
+        with:
+          file: ${{ inputs.file }}
+          tags: toxchat/toktok-stack:${{ inputs.tag }}
+          cache-from: type=registry,ref=toxchat/toktok-stack:${{ inputs.tag }}
+          cache-to: ${{ inputs.push && 'type=inline' || '' }}
+          push: ${{ inputs.push }}

@@ -1,0 +1,56 @@
+diff --git a/qt.bzl b/qt.bzl
+--- a/qt.bzl
++++ b/qt.bzl
+@@ -502,6 +502,52 @@ qt_repc = rule(
+     toolchains = [_TOOLCHAIN_TYPE],
+ )
+ 
++def qt_repc_library(name, rep, type, copts = [], target_compatible_with = [], **kwargs):
++    """Generates a Qt Remote Objects header with `repc`, runs `moc` on it, and makes a `cc_library`.
++
++    Args:
++      name: Name of the resulting `cc_library` target.
++      rep: Source `.rep` file in the current package.
++      type: What `repc` should generate (`"source"`, `"replica"`, or `"merged"`).
++      copts: Additional compiler flags for the generated `moc` source.
++      target_compatible_with: Platform constraints applied to all generated targets.
++      **kwargs: Additional arguments forwarded to `cc_library`.
++    """
++    stem = rep.rsplit("/", 1)[-1][:-len(".rep")]
++    rep_hdr = "rep_%s_%s.h" % (stem, type)
++    hdr_name = name + "_repc"
++    moc_name = name + "_moc"
++    repc_deps = [
++        Label("//:qt_core"),
++        Label("//:qt_remote_objects"),
++    ]
++    qt_repc(
++        name = hdr_name,
++        srcs = [rep],
++        type = type,
++        target_compatible_with = target_compatible_with,
++        tags = kwargs.get("tags"),
++    )
++    gen_moc(
++        name = moc_name,
++        hdr = ":" + hdr_name,
++        include = rep_hdr,
++        out = "moc_rep_%s_%s.cpp" % (stem, type),
++        deps = repc_deps,
++        target_compatible_with = target_compatible_with,
++        tags = kwargs.get("tags"),
++    )
++    cc_library(
++        name = name,
++        srcs = [":" + moc_name],
++        hdrs = [":" + hdr_name],
++        copts = _copts(copts),
++        includes = ["."],
++        deps = repc_deps,
++        target_compatible_with = target_compatible_with,
++        **kwargs
++    )
++
+ def _moc_arguments(compilation_context, mocopts):
+     """moc's arguments for a header of a library with the given dependencies."""
+     return (

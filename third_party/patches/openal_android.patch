@@ -1,0 +1,21 @@
+diff --git a/alc/backends/opensl.cpp b/alc/backends/opensl.cpp
+--- a/alc/backends/opensl.cpp
++++ b/alc/backends/opensl.cpp
+@@ -491,7 +491,7 @@
+         PRINTERR(result, "bufferQueue->GetInterface SL_IID_ANDROIDCONFIGURATION");
+         if(SL_RESULT_SUCCESS == result)
+         {
+-            auto streamType = SLint32{SL_ANDROID_STREAM_MEDIA};
++            auto streamType = SLint32{SL_ANDROID_STREAM_VOICE};
+             result = VCALL(config,SetConfiguration)(SL_ANDROID_KEY_STREAM_TYPE, &streamType,
+                 sizeof(streamType));
+             PRINTERR(result, "config->SetConfiguration");
+@@ -760,7 +760,7 @@
+         PRINTERR(result, "recordObj->GetInterface SL_IID_ANDROIDCONFIGURATION");
+         if(SL_RESULT_SUCCESS == result)
+         {
+-            auto preset = SLuint32{SL_ANDROID_RECORDING_PRESET_GENERIC};
++            auto preset = SLuint32{SL_ANDROID_RECORDING_PRESET_VOICE_COMMUNICATION};
+             result = VCALL(config,SetConfiguration)(SL_ANDROID_KEY_RECORDING_PRESET, &preset,
+                 sizeof(preset));
+             PRINTERR(result, "config->SetConfiguration");

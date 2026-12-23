@@ -1,0 +1,71 @@
+diff --git a/BUILD.bazel b/BUILD.bazel
+--- a/BUILD.bazel
++++ b/BUILD.bazel
+@@ -1,7 +1,25 @@
+ load("@rules_cc//cc:cc_library.bzl", "cc_library")
+ load("//extension/qt:qt_libraries.bzl", "QT_LIBRARIES")
+ load("//extension/qt_src:macros.bzl", "QT_FROM_SOURCE")
+ 
++config_setting(
++    name = "android_arm64",
++    constraint_values = [
++        "@platforms//os:android",
++        "@platforms//cpu:aarch64",
++    ],
++    visibility = ["//visibility:public"],
++)
++
++config_setting(
++    name = "android_armv7",
++    constraint_values = [
++        "@platforms//os:android",
++        "@platforms//cpu:armv7",
++    ],
++    visibility = ["//visibility:public"],
++)
++
+ config_setting(
+     name = "linux_aarch64",
+     constraint_values = [
+@@ -45,6 +63,8 @@
+     alias(
+         name = "qt_%s" % name,
+         actual = "@qt_src_config//:qt_%s" % name if QT_FROM_SOURCE else select({
++            ":android_arm64": "@qt_android_arm64//:qt_%s_android" % name,
++            ":android_armv7": "@qt_android_armv7//:qt_%s_android" % name,
+             ":linux_aarch64": "@qt_linux_aarch64//:qt_%s_linux" % name,
+             ":linux_x86_64": "@qt_linux_x86_64//:qt_%s_linux" % name,
+             ":osx_arm64": "@qt_mac_aarch64//:qt_%s_mac" % name,
+@@ -60,6 +80,8 @@
+     name = "qt_hdrs",
+     visibility = ["//visibility:public"],
+     deps = [] if QT_FROM_SOURCE else select({
++        ":android_arm64": ["@qt_android_arm64//:qt_hdrs"],
++        ":android_armv7": ["@qt_android_armv7//:qt_hdrs"],
+         ":linux_aarch64": ["@qt_linux_aarch64//:qt_hdrs"],
+         ":linux_x86_64": ["@qt_linux_x86_64//:qt_hdrs"],
+         ":osx_arm64": ["@qt_mac_aarch64//:qt_hdrs"],
+diff --git a/MODULE.bazel b/MODULE.bazel
+--- a/MODULE.bazel
++++ b/MODULE.bazel
+@@ -10,7 +10,7 @@ bazel_dep(name = "rules_cc", version = "0.2.31")
+ # Creates the Qt repositories (with the newest supported Qt LTS release by default).
+ # The root module can select another Qt version via `qt.install(version = ...)`.
+ qt = use_extension("//extension:qt.bzl", "fetch")
+-use_repo(qt, "qt_linux_aarch64", "qt_linux_x86_64", "qt_mac_aarch64", "qt_mac_x86_64", "qt_windows_x86_64")
++use_repo(qt, "qt_android_arm64", "qt_android_armv7", "qt_linux_aarch64", "qt_linux_x86_64", "qt_mac_aarch64", "qt_mac_x86_64", "qt_windows_x86_64")
+ 
+ # Building Qt from source (`qt.compile`, see extension/qt_src/build.bzl). Its toolchain is
+ # registered before the prebuilt ones, and only exists once a module calls `qt.compile`.
+diff --git a/extension/qt.bzl b/extension/qt.bzl
+--- a/extension/qt.bzl
++++ b/extension/qt.bzl
+@@ -18,6 +18,8 @@ build = _build
+ 
+ # Repositories that are always created and the platform of their prebuilt Qt
+ _REPOSITORIES = {
++    "qt_android_arm64": "linux_x86_64",
++    "qt_android_armv7": "linux_x86_64",
+     "qt_linux_aarch64": "linux_aarch64",
+     "qt_linux_x86_64": "linux_x86_64",
+     "qt_mac_aarch64": "macos",  # Qt for macOS consists of universal binaries (arm64 and x86_64)

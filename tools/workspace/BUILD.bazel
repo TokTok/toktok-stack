@@ -1,0 +1,32 @@
+load("//third_party/python:build_defs.bzl", "mypy_test")
+
+exports_files([
+    "android.nix",
+    "android_ghc.nix",
+    "android_lib.nix",
+    "filc.nix",
+    "filc_cc_wrapper.py",
+    "filc_qt.nix",
+    "filc_qt_x86_64.nix",
+    "filc_sarcasm.luau",
+    "flutter_linux_tools.nix",
+    "flutter_tools.nix",
+    "haskell_overrides.nix",
+    "hatter_android_libs.nix",
+    "lean4_runtime.nix",
+    "libpurple.nix",
+    "mesa.nix",
+    "msan_clang.nix",
+    "msan_python.nix",
+    "nitroui_linux_tools.nix",
+    "p4a_tools.nix",
+    "python3_kivy.nix",
+    "rust_std.nix",
+    "sanitizer_python.nix",
+    "test_fonts.nix",
+])
+
+mypy_test(
+    name = "mypy_test",
+    srcs = ["filc_cc_wrapper.py"],
+)

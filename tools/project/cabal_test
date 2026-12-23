@@ -160,7 +160,7 @@ def parse_cabal(cabal: str) -> Dict[str, PackageData]:
     # The indentation of a block that doesn't apply, while in it.
     skipping: Optional[int] = None
 
-    def save_key():
+    def save_key() -> None:
         nonlocal key, value
         if key:
             if "," in value:

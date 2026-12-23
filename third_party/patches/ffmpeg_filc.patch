@@ -1,0 +1,39 @@
+Preserve pointer capabilities under Fil-C in swscale uops.
+
+diff --git a/libswscale/uops_tmpl.h b/libswscale/uops_tmpl.h
+--- a/libswscale/uops_tmpl.h
++++ b/libswscale/uops_tmpl.h
+@@ -55,8 +55,8 @@
+  * directly incremented by the corresponding read/write functions.
+  */
+ typedef struct SwsOpIter {
+-    uintptr_t in[4];
+-    uintptr_t out[4];
++    uint8_t *in[4];
++    uint8_t *out[4];
+     int x, y;
+ 
+     /* Link back to per-slice execution context */
+@@ -80,7 +80,7 @@
+ #define bitfn(name, ext)  bitfn2(name, ext)
+ #define fn(name)          bitfn(name, PX)
+ 
+-#define bump_ptr(ptr, bump) ((pixel_t *) ((uintptr_t) (ptr) + (bump)))
++#define bump_ptr(ptr, bump) ((pixel_t *) ((uint8_t *) (ptr) + (bump)))
+ 
+ /* Helpers for dealing with component masks */
+ #define X SWS_COMP_TEST(mask, 0)
+diff --git a/libswscale/uops_backend.c b/libswscale/uops_backend.c
+--- a/libswscale/uops_backend.c
++++ b/libswscale/uops_backend.c
+@@ -118,8 +118,8 @@
+     SwsOpIter *iter = &iterdata; /* for CONTINUE() macro to work */
+     iter->exec = exec;
+     for (int i = 0; i < 4; i++) {
+-        iter->in[i]  = (uintptr_t) exec->in[i];
+-        iter->out[i] = (uintptr_t) exec->out[i];
++        iter->in[i]  = (uint8_t *) exec->in[i];
++        iter->out[i] = exec->out[i];
+     }
+ 
+     for (iter->y = y_start; iter->y < y_end; iter->y++) {

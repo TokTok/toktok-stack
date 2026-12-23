@@ -27,6 +27,7 @@ ignore_directories([
     "**/flutter/ephemeral",
     "**/node_modules",
     "btox/build",
+    "dist-*",
     "hs-hic/out",
     "jvm-toxcore-c/**/build",
     "jvm-toxcore-c/apps/client/native/out",
@@ -35,6 +36,7 @@ ignore_directories([
     "toxic/android/**/build",
 
     # Not part of the Bazel build.
+    "clients",
     "dockerfiles/buildfarm/test",
     "dockerfiles/local-deps",
     "qtox/.ci-scripts",

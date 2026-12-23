@@ -1,18 +1,13 @@
 --- a/java/repositories.bzl	2000-01-01 00:00:00.000000000 +0000
 +++ b/java/repositories.bzl	2026-01-23 01:49:58.000000000 +0000
-@@ -61,9 +61,20 @@
+@@ -61,9 +61,15 @@
  def java_tools_repos():
      """ Declares the remote java_tools repositories """
      for name, config in JAVA_TOOLS_CONFIG["artifacts"].items():
 +        patch_cmds = []
 +        if name == "java_tools_linux":
 +            patch_cmds = [
-+                "chmod 755 java_tools/ijar/ijar",
-+                "P=$(ls /nix/store/*-patchelf-*/bin/patchelf | head -n1); G=$(ls -d /nix/store/*-gcc-[0-9]*-lib/lib | head -n1); $P --set-interpreter $($P --print-rpath $G/libstdc++.so.6 | tr : '\\n' | grep -- -glibc- | head -n1)/ld-linux-x86-64.so.2 --add-rpath $G java_tools/ijar/ijar",
-+                "chmod 555 java_tools/ijar/ijar",
-+                "chmod 755 java_tools/src/tools/singlejar/singlejar_local",
-+                "P=$(ls /nix/store/*-patchelf-*/bin/patchelf | head -n1); G=$(ls -d /nix/store/*-gcc-[0-9]*-lib/lib | head -n1); $P --set-interpreter $($P --print-rpath $G/libstdc++.so.6 | tr : '\\n' | grep -- -glibc- | head -n1)/ld-linux-x86-64.so.2 --add-rpath $G java_tools/src/tools/singlejar/singlejar_local",
-+                "chmod 555 java_tools/src/tools/singlejar/singlejar_local",
++                "if [ ! -e /lib64/ld-linux-x86-64.so.2 ]; then P=$(ls /nix/store/*-patchelf-*/bin/patchelf | head -n1) && G=$(ls -d /nix/store/*-gcc-[0-9]*-lib/lib | head -n1) && LD=$($P --print-rpath $G/libstdc++.so.6 | tr : '\\n' | grep -- -glibc- | head -n1)/ld-linux-x86-64.so.2 && for b in java_tools/ijar/ijar java_tools/src/tools/singlejar/singlejar_local; do chmod 755 $b && $P --set-interpreter $LD --add-rpath $G $b && chmod 555 $b; done; fi",
 +            ]
          maybe(
              http_archive,

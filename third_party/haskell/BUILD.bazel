@@ -111,6 +111,7 @@ licenses(["notice"])
     "vector",
     "vty",
     "vty-crossplatform",
+    "vty-unix",
     "wai",
     "wai-cors",
     "wai-extra",
@@ -118,4 +119,5 @@ licenses(["notice"])
     "websockets",
     "word-wrap",
     "yaml",
+    "zlib",
 ]]

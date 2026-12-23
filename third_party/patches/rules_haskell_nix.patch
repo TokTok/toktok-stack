@@ -18,3 +18,38 @@
  )
  bazel_dep(
      name = "stardoc",
+diff -u a/haskell/nixpkgs.bzl b/haskell/nixpkgs.bzl
+--- a/haskell/nixpkgs.bzl
++++ b/haskell/nixpkgs.bzl
+@@ -54,6 +54,9 @@
+             "//conditions:default": [],
+         },
+     )
++    # The wrapper of GHC contains the path of all packages. Read the packages
++    # again when it changes.
++    repository_ctx.watch(repository_ctx.attr.nixpkgs_ghc)
+     nixpkgs_ghc_path = repository_ctx.path(repository_ctx.attr.nixpkgs_ghc).dirname.dirname
+ 
+     # Symlink content of ghc external repo. In effect, this repo has
+@@ -71,7 +74,7 @@
+     toolchain_libraries = pkgdb_to_bzl(repository_ctx, paths, "lib/{}".format(ghc_name))["file_content"]
+     locale_archive = repository_ctx.attr.locale_archive
+     libdir_path = execute_or_fail_loudly(repository_ctx, ["bin/ghc", "--print-libdir"]).stdout.strip()
+-    docdir_path = execute_or_fail_loudly(repository_ctx, ["bin/ghc-pkg", "field", "base", "haddock-html", "--simple-output"]).stdout.strip()
++    docdir_path = execute_or_fail_loudly(repository_ctx, ["bin/ghc-pkg", "field", "base", "haddock-html", "--simple-output"]).stdout.strip() or libdir_path
+     toolchain = define_rule(
+         "haskell_toolchain",
+         name = "toolchain-impl",
+diff -u a/haskell/cc.bzl b/haskell/cc.bzl
+--- a/haskell/cc.bzl
++++ b/haskell/cc.bzl
+@@ -228,6 +228,8 @@
+     if hs.toolchain.numeric_version >= [9, 4, 1]:
+         args.append("-pgml-supports-no-pie")
+     elif hs.toolchain.numeric_version >= [8, 10, 3]:
+         args.append("-pgmc-supports-no-pie")
++    if hs.toolchain.numeric_version >= [9, 10, 1]:
++        args.extend(["-pgmlas", cc])
+ 
+     if hs.toolchain.is_windows and hs.toolchain.numeric_version >= [9, 4, 1]:
+         pass

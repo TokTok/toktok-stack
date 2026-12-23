@@ -1,0 +1,38 @@
+--- a/out/java/org/libsdl/app/SDLActivity.java
++++ b/out/java/org/libsdl/app/SDLActivity.java
+@@ -330,6 +330,16 @@
+             Log.v(TAG, "modify thread properties failed " + e.toString());
+         }
+ 
++        mSingleton = this;
++        SDL.setContext(this);
++    }
++
++    public static int keyboardInputType =
++            InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD;
++
++    public void appConfirmedActive() {}
++
++    public void finishLoad() {
+         // Load shared libraries
+         String errorMsgBrokenLib = "";
+         try {
+@@ -837,7 +846,7 @@
+     Handler commandHandler = new SDLCommandHandler();
+ 
+     // Send a message from the SDLMain thread
+-    boolean sendCommand(int command, Object data) {
++    protected boolean sendCommand(int command, Object data) {
+         Message msg = commandHandler.obtainMessage();
+         msg.arg1 = command;
+         msg.obj = data;
+@@ -1938,8 +1947,7 @@
+     public InputConnection onCreateInputConnection(EditorInfo outAttrs) {
+         ic = new SDLInputConnection(this, true);
+ 
+-        outAttrs.inputType = InputType.TYPE_CLASS_TEXT |
+-                             InputType.TYPE_TEXT_FLAG_MULTI_LINE;
++        outAttrs.inputType = SDLActivity.keyboardInputType;
+         outAttrs.imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI |
+                               EditorInfo.IME_FLAG_NO_FULLSCREEN /* API 11 */;
+ 

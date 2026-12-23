@@ -1,0 +1,100 @@
+#!/usr/bin/env python3
+"""Build (and optionally push/pin) Nix packages from tools/workspace/cachix.nix."""
+from __future__ import annotations
+
+import argparse
+import platform
+import subprocess
+import sys
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+CACHIX_NIX = REPO_ROOT / "tools/workspace/cachix.nix"
+DEFAULT_CACHE = "toktok"
+
+LINUX_ATTRS = (
+    "host",
+    "android-libs",
+    "android-ghc-aarch64",
+    "android-ghc-armv7a",
+    "filc-qt-arm64",
+    "filc-qt-x86_64",
+)
+MACOS_ATTRS = ("host", )
+
+
+def default_attrs(system: str) -> tuple[str, ...]:
+    return MACOS_ATTRS if system == "Darwin" else LINUX_ATTRS
+
+
+def pin_name(attr: str, system: str) -> str:
+    if attr == "host":
+        return "host-macos" if system == "Darwin" else "host-linux"
+    return attr
+
+
+def main(argv: list[str]) -> None:
+    if "--" in argv:
+        sep = argv.index("--")
+        cli_args, nix_args = argv[:sep], argv[sep + 1:]
+    else:
+        cli_args, nix_args = argv, []
+
+    system = platform.system()
+    valid = default_attrs(system)
+
+    parser = argparse.ArgumentParser(
+        description=__doc__,
+        epilog=
+        "Pass extra flags to nix-build after '--' (e.g. -- --max-jobs 1).",
+    )
+    parser.add_argument(
+        "--push",
+        action="store_true",
+        help="Push and pin built store paths to Cachix.",
+    )
+    parser.add_argument(
+        "--cache",
+        default=DEFAULT_CACHE,
+        help=f"Cachix cache name (default: {DEFAULT_CACHE}).",
+    )
+    parser.add_argument(
+        "attrs",
+        nargs="*",
+        choices=valid,
+        metavar="ATTR",
+        help=f"Attributes to build (default: {', '.join(valid)}).",
+    )
+    args = parser.parse_args(cli_args)
+
+    attrs = args.attrs or list(valid)
+    for attr in attrs:
+        pin = pin_name(attr, system)
+        print(f"==> Building {attr} (pin: {pin})", flush=True)
+        out = subprocess.check_output(
+            [
+                "nix-build",
+                "--no-out-link",
+                *nix_args,
+                str(CACHIX_NIX),
+                "-A",
+                attr,
+            ],
+            text=True,
+        ).strip()
+        print(f"    Built: {out}", flush=True)
+        if args.push:
+            subprocess.check_call(["cachix", "push", args.cache, out])
+            subprocess.check_call([
+                "cachix",
+                "pin",
+                args.cache,
+                pin,
+                out,
+                "--keep-revisions",
+                "1",
+            ])
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

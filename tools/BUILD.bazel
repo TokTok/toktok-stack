@@ -1,6 +1,12 @@
+load("//third_party/python:build_defs.bzl", "mypy_test")
 load("//tools:projects.bzl", "PROJECTS")
 load("//tools/project:build_defs.bzl", "workspace")
 
 workspace(projects = PROJECTS)
 
 exports_files(srcs = glob(["LICENSE.*"]))
+
+mypy_test(
+    name = "mypy_test",
+    srcs = ["build-cachix"],
+)

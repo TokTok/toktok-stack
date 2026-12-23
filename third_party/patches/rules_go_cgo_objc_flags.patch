@@ -1,0 +1,15 @@
+--- a/go/private/context.bzl
++++ b/go/private/context.bzl
+@@ -172,6 +172,12 @@
+     # as the working directory changes, contrary to the intention
+     # of an absolute path.
+     "sanitize_pwd",
++    # Apple's toolchain compiles Objective-C differently from Go. It stops clang
++    # from linking the frameworks that a file imports, and turns on warnings.
++    # For example, it warns about the static functions in _cgo_export.h that
++    # only the Go files use.
++    "__apple_default_compiler_flags",
++    "__apple_default_warnings",
+ ]
+ 
+ def _filter_options(options, denylist):

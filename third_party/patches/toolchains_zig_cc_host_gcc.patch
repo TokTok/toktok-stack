@@ -1,0 +1,32 @@
+--- a/toolchain/zig-wrapper.zig
++++ b/toolchain/zig-wrapper.zig
+@@ -270,6 +270,12 @@
+     if (run_mode == RunMode.cc)
+         try args.appendSlice(arena, &[_][]const u8{"-fno-sanitize=undefined"});
+ 
++    // Look for a GCC only in our own files, where there is none. Otherwise,
++    // clang picks one from the machine and may warn about its choice. For
++    // targets other than Linux, clang warns that the flag is unused.
++    if (run_mode == RunMode.cc and mem.indexOf(u8, run_mode.cc, "-linux-") != null)
++        try args.append(arena, try std.fmt.allocPrint(arena, "--gcc-toolchain={s}", .{zig_lib_dir}));
++
+     // Process arguments, transforming -u SYMBOL into -Wl,-u,SYMBOL
+     // This is needed because zig c++ doesn't handle the -u flag correctly
+     // (it tries to open the symbol name as a file instead of passing it to the linker)
+@@ -468,6 +474,8 @@
+                             ".." ++ sep ++ ".." ++ sep ++ "zig" ++ EXE,
+                         "c++",
+                         "-fno-sanitize=undefined",
++                        "--gcc-toolchain=tools" ++ sep ++ "x86_64-linux-musl" ++ sep ++
++                            ".." ++ sep ++ ".." ++ sep ++ "lib",
+                         "main.c",
+                         "-o",
+                         "/dev/null",
+@@ -513,6 +521,7 @@
+                         "external" ++ sep ++ "zig_sdk" ++ sep ++ "zig" ++ EXE,
+                         "c++",
+                         "-fno-sanitize=undefined",
++                        "--gcc-toolchain=external" ++ sep ++ "zig_sdk" ++ sep ++ "lib",
+                         "main.c",
+                         "-o",
+                         "/dev/null",

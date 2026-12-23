@@ -1,0 +1,10 @@
+--- a/BUILD.bazel
++++ b/BUILD.bazel
+@@ -595,6 +595,7 @@
+ _WINDOWS_SYSTEM_LIBS_GNU = [
+     "-lws2_32",
+     "-ladvapi32",
++    "-lbcrypt",
+     "-luser32",
+     "-lcrypt32",
+ ]

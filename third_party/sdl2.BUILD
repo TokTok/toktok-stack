@@ -1,4 +1,6 @@
+load("@bazel_skylib//rules:copy_file.bzl", "copy_file")
 load("@rules_cc//cc:defs.bzl", "cc_library", "objc_library")
+load("@toktok//tools/configure:defs.bzl", "autotools_host_args", "configure_headers")
 
 REPO_ROOT = package_relative_label(":BUILD.bazel").workspace_root
 
@@ -8,38 +10,56 @@ COPTS = [
     "-DUSING_GENERATED_CONFIG_H",
 ]
 
-genrule(
-    name = "regen_config",
+configure_headers(
+    name = "config",
     srcs = glob(["**/*"]),
-    outs = ["SDL_config.h"],
-    cmd = "$(execpath configure) CC='$(CC)' && cp include/SDL_config.h $@",
-    toolchains = ["@rules_cc//cc:current_cc_toolchain"],
+    outs = {
+        "SDL_config.h": "include/SDL_config.h",
+    },
+    args = autotools_host_args(),
+    configure = "configure",
+    output_groups = {
+        "sdl_config_h": ["SDL_config.h"],
+    },
+    output_prefix = "config",
 )
 
 HDRS = glob(
     ["include/*.h"],
     exclude = ["include/SDL_config.h"],
-) + ["@toktok//third_party/sdl2:platform/SDL_config.h"]
+)
 
-genrule(
+[copy_file(
+    name = "sdl2_hdr_" + hdr[len("include/"):],
+    src = hdr,
+    out = "include/SDL2/" + hdr[len("include/"):],
+    allow_symlink = True,
+) for hdr in HDRS]
+
+copy_file(
+    name = "sdl2_hdr_SDL_config.h",
+    src = ":config_sdl_config_h",
+    out = "include/SDL2/SDL_config.h",
+    allow_symlink = True,
+)
+
+filegroup(
     name = "copy_headers",
-    srcs = HDRS,
-    outs = ["include/SDL2/%s" % hdr[hdr.rindex("/") + 1:] for hdr in HDRS],
-    cmd = "mkdir -p $(RULEDIR)/include/SDL2 && " + " && ".join([
-        "cp -f $(execpath %s) $(RULEDIR)/include/SDL2/%s" % (
-            hdr,
-            hdr[hdr.rindex("/") + 1:],
-        )
+    srcs = [":sdl2_hdr_SDL_config.h"] + [
+        ":sdl2_hdr_" + hdr[len("include/"):]
         for hdr in HDRS
-    ]),
+    ],
 )
 
 cc_library(
     name = "headers",
-    hdrs = [":copy_headers"] + HDRS,
+    hdrs = [
+        ":config_sdl_config_h",
+        ":copy_headers",
+    ] + HDRS,
     copts = COPTS,
     includes = ["include"],
-    deps = ["@toktok//third_party/sdl2:config"],
+    deps = [":config"],
 )
 
 objc_library(
@@ -118,7 +138,6 @@ cc_library(
 alias(
     name = "sdl2_sysdep",
     actual = select({
-        "@toktok//tools/config:freebsd": ":sdl2_freebsd",
         "@toktok//tools/config:linux": ":sdl2_linux",
         "@toktok//tools/config:osx": ":sdl2_osx",
         "@toktok//tools/config:windows": ":sdl2_windows",
@@ -145,20 +164,28 @@ cc_library(
             "src/hidapi/SDL_hidapi.c",
         ],
     ),
-    hdrs = [":copy_headers"] + HDRS,
+    hdrs = [
+        ":config_sdl_config_h",
+        ":copy_headers",
+    ] + HDRS,
     copts = COPTS + [
         "-I" + REPO_ROOT + "/src/hidapi/hidapi",
     ],
     includes = ["include"],
     visibility = ["//visibility:public"],
     deps = [
+        ":config",
         ":sdl2_sysdep",
-        "@asound",
-        "@glvnd",
-        "@xcb",
-        "@xext",
-        "@xproto",
-        "@xss",
-        "@xxf86vm",
-    ],
+    ] + select({
+        "@toktok//tools/config:linux": [
+            "@asound",
+            "@glvnd",
+            "@xcb",
+            "@xext",
+            "@xproto",
+            "@xss",
+            "@xxf86vm",
+        ],
+        "//conditions:default": [],
+    }),
 )

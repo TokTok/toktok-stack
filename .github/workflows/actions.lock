@@ -3,19 +3,21 @@
 # Docs: https://gh.io/actions-lockfile
 version: 'v0.0.3'
 workflows:
-    '.github/workflows/ci.yml':
-        - 'actions/checkout@v7'
-        - 'actions/setup-python@v7'
-        - 'docker/build-push-action@v7'
-        - 'docker/setup-buildx-action@v4'
-    '.github/workflows/docker.yml':
+    '.github/workflows/cachix-build.yml':
         - 'actions/checkout@v7'
         - 'cachix/cachix-action@v17'
         - 'cachix/install-nix-action@v31'
+    '.github/workflows/cachix.yml': []
+    '.github/workflows/ci.yml':
+        - 'actions/checkout@v7'
+        - 'actions/setup-python@v7'
+        - 'cachix/cachix-action@v17'
+        - 'cachix/install-nix-action@v31'
+    '.github/workflows/docker-image.yml':
         - 'docker/build-push-action@v7'
         - 'docker/login-action@v4'
         - 'docker/setup-buildx-action@v4'
-        - 'ncipollo/release-action@v1'
+    '.github/workflows/docker.yml': []
     '.github/workflows/draft.yml': []
 dependencies:
     'actions/checkout@v7':
@@ -53,8 +55,3 @@ dependencies:
         commit: 'sha1-f87e5991a6d7451dcb8d9637bfbc97413f497069'
         owner_id: 5429470
         repo_id: 288485773
-    'ncipollo/release-action@v1':
-        ref: 'v1'
-        commit: 'sha1-339a81892b84b4eeb0f6e744e4574d79d0d9b8dd'
-        owner_id: 5712756
-        repo_id: 204020546

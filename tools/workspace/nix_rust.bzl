@@ -1,12 +1,32 @@
-load("@rules_nixpkgs_rust//:rust.bzl", "nixpkgs_rust_configure")
-load("@rules_nixpkgs_core//:nixpkgs.bzl", "nixpkgs_package")
+"""Nix-backed Rust, cross-target rust-std, and bindgen toolchains for Bazel."""
 
-def _nix_rust_impl(ctx):
+load("@rules_nixpkgs_core//:nixpkgs.bzl", "nixpkgs_package")
+load("@rules_nixpkgs_rust//:rust.bzl", "nixpkgs_rust_configure")
+
+def _nix_rust_impl(_ctx):
     nixpkgs_rust_configure(
         name = "nixpkgs_rust",
         repository = "@nixpkgs",
         default_edition = "2021",
         register = False,
+    )
+
+    # Cross-compilation Rust toolchains reusing nixpkgs' exact rustc (matching
+    # host proc-macro ABI) paired with target rust-std built from rustLibSrc.
+    nixpkgs_package(
+        name = "nixpkgs_rust_android_arm64",
+        build_file = "//third_party/rust:android_arm64.BUILD",
+        nix_file = "//tools/workspace:rust_std.nix",
+        nixopts = ["--argstr", "target", "aarch64-linux-android"],
+        repository = "@nixpkgs",
+    )
+
+    nixpkgs_package(
+        name = "nixpkgs_rust_windows_x86_64",
+        build_file = "//third_party/rust:windows_x86_64.BUILD",
+        nix_file = "//tools/workspace:rust_std.nix",
+        nixopts = ["--argstr", "target", "x86_64-pc-windows-gnu"],
+        repository = "@nixpkgs",
     )
 
     nixpkgs_package(
@@ -36,6 +56,10 @@ load("@rules_cc//cc:defs.bzl", "cc_library")
 cc_library(
     name = "librustc_driver",
     srcs = glob(["lib/librustc_driver-*.so"]),
+    target_compatible_with = [
+        "@platforms//os:linux",
+        "@platforms//cpu:x86_64",
+    ],
     visibility = ["//visibility:public"],
 )
 """,
@@ -51,6 +75,10 @@ load("@rules_cc//cc:defs.bzl", "cc_library")
 cc_library(
     name = "libllvm",
     srcs = glob(["lib/libLLVM*.so*"]),
+    target_compatible_with = [
+        "@platforms//os:linux",
+        "@platforms//cpu:x86_64",
+    ],
     visibility = ["//visibility:public"],
 )
 """,

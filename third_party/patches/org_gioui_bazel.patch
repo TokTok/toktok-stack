@@ -1,0 +1,95 @@
+diff --git a/app/BUILD.bazel b/app/BUILD.bazel
+--- a/app/BUILD.bazel
++++ b/app/BUILD.bazel
+@@ -1,5 +1,11 @@
+ load("@io_bazel_rules_go//go:def.bzl", "go_library", "go_test")
+ 
++exports_files([
++    "Gio.java",
++    "GioActivity.java",
++    "GioView.java",
++])
++
+ go_library(
+     name = "app",
+     srcs = [
+@@ -48,6 +54,10 @@ go_library(
+         "wayland_xdg_shell.h",
+         "window.go",
+     ],
++    cdeps = select({
++        "@io_bazel_rules_go//go/platform:linux": ["@@//third_party:gio_linux"],
++        "//conditions:default": [],
++    }),
+     cgo = True,
+     clinkopts = select({
+         "@io_bazel_rules_go//go/platform:android": [
+@@ -88,6 +98,9 @@ go_library(
+             "-Werror -xobjective-c -fmodules -fobjc-arc",
+             "-Werror -xobjective-c -fobjc-arc",
+         ],
++        "@io_bazel_rules_go//go/platform:linux": [
++            "-DEGL_NO_X11",
++        ],
+         "@io_bazel_rules_go//go/platform:openbsd": [
+             "-I/usr/X11R6/include -I/usr/local/include",
+         ],
+diff --git a/app/GioView.java b/app/GioView.java
+--- a/app/GioView.java
++++ b/app/GioView.java
+@@ -768,6 +768,7 @@ final class GioView extends SurfaceView implements SurfaceHolder.Callback2, Ch
+ 			return true;
+ 		}
+ 
++		@android.annotation.TargetApi(Build.VERSION_CODES.S)
+ 		/*@Override*/ public SurroundingText getSurroundingText(int beforeChars, int afterChars, int flags) {
+ 			Snippet snip = getSnippet();
+ 			int selStart = imeSelectionStart(nhandle);
+diff --git a/app/internal/xkb/BUILD.bazel b/app/internal/xkb/BUILD.bazel
+--- a/app/internal/xkb/BUILD.bazel
++++ b/app/internal/xkb/BUILD.bazel
+@@ -3,6 +3,10 @@ load("@io_bazel_rules_go//go:def.bzl", "go_library")
+ go_library(
+     name = "xkb",
+     srcs = ["xkb_unix.go"],
++    cdeps = select({
++        "@io_bazel_rules_go//go/platform:linux": ["@@//third_party:gio_linux"],
++        "//conditions:default": [],
++    }),
+     cgo = True,
+     importpath = "gioui.org/app/internal/xkb",
+     visibility = ["//app:__subpackages__"],
+diff --git a/internal/egl/BUILD.bazel b/internal/egl/BUILD.bazel
+--- a/internal/egl/BUILD.bazel
++++ b/internal/egl/BUILD.bazel
+@@ -7,7 +7,16 @@ go_library(
+         "egl_unix.go",
+         "egl_windows.go",
+     ],
++    cdeps = select({
++        "@io_bazel_rules_go//go/platform:linux": ["@@//third_party:gio_linux"],
++        "//conditions:default": [],
++    }),
+     cgo = True,
++    clinkopts = select({
++        "@io_bazel_rules_go//go/platform:android": ["-lEGL"],
++        "//conditions:default": [],
++    }),
++    copts = ["-DEGL_NO_X11"],
+     importpath = "gioui.org/internal/egl",
+     visibility = [
+         "//:__subpackages__",
+diff --git a/internal/vk/BUILD.bazel b/internal/vk/BUILD.bazel
+--- a/internal/vk/BUILD.bazel
++++ b/internal/vk/BUILD.bazel
+@@ -8,6 +8,10 @@ go_library(
+         "vulkan_wayland.go",
+         "vulkan_x11.go",
+     ],
++    cdeps = select({
++        "@io_bazel_rules_go//go/platform:linux": ["@@//third_party:gio_linux"],
++        "//conditions:default": [],
++    }),
+     cgo = True,
+     clinkopts = select({
+         "@io_bazel_rules_go//go/platform:android": [

@@ -1,5 +1,117 @@
+load("@rules_python//python:defs.bzl", "py_binary")
+load("@rules_qt//tools:qt_toolchain.bzl", "qt_toolchain")
+load("//third_party/python:build_defs.bzl", "mypy_test")
+load(":rcc_wrapper.bzl", "rcc_no_zstd")
+
 exports_files([
-    "deduplicate",
-    "macfixrpath",
-    "winlaunch.sh",
+    "android.BUILD",
+    "android.pro",
+    "filc_arm64.BUILD",
+    "filc_x86_64.BUILD",
+    "rcc_no_zstd.sh.tpl",
+    "windows_extra.BUILD",
 ])
+
+py_binary(
+    name = "deploy_android",
+    srcs = ["deploy_android.py"],
+    visibility = ["//visibility:public"],
+)
+
+mypy_test(
+    name = "mypy_test",
+    srcs = ["deploy_android.py"],
+)
+
+# Official Qt win64_llvm_mingw Qt6Core.dll is built without Zstd, whereas Linux
+# @qt_nix's rcc defaults to Zstd compression (emitting qResourceFeatureZstd()).
+rcc_no_zstd(
+    name = "rcc_no_zstd",
+    rcc = "@qt_nix//:rcc",
+)
+
+qt_toolchain(
+    name = "qt_host_cross",
+    data = ["@qt_nix//:rcc"],
+    lconvert = "@qt_nix//:lconvert",
+    metatypes = ["@qt_nix//:metatypes_files"],
+    moc = "@qt_nix//:moc",
+    qmltyperegistrar = "@qt_nix//:qmltyperegistrar",
+    rcc = ":rcc_no_zstd",
+    repc = "@qt_nix//:repc",
+    uic = "@qt_nix//:uic",
+)
+
+# Cross-compile Qt targets for Windows and Android on a Linux host using the
+# host's Qt tools (moc, uic, rcc --no-zstd, lconvert, repc, qmltyperegistrar).
+toolchain(
+    name = "qt_linux_to_windows_toolchain",
+    exec_compatible_with = [
+        "@platforms//os:linux",
+        "@platforms//cpu:x86_64",
+    ],
+    target_compatible_with = [
+        "@platforms//os:windows",
+        "@platforms//cpu:x86_64",
+    ],
+    toolchain = ":qt_host_cross",
+    toolchain_type = "@rules_qt//tools:toolchain_type",
+)
+
+toolchain(
+    name = "qt_linux_to_android_arm64_toolchain",
+    exec_compatible_with = [
+        "@platforms//os:linux",
+        "@platforms//cpu:x86_64",
+    ],
+    target_compatible_with = [
+        "@platforms//os:android",
+        "@platforms//cpu:aarch64",
+    ],
+    toolchain = ":qt_host_cross",
+    toolchain_type = "@rules_qt//tools:toolchain_type",
+)
+
+toolchain(
+    name = "qt_linux_to_android_armv7_toolchain",
+    exec_compatible_with = [
+        "@platforms//os:linux",
+        "@platforms//cpu:x86_64",
+    ],
+    target_compatible_with = [
+        "@platforms//os:android",
+        "@platforms//cpu:armv7",
+    ],
+    toolchain = ":qt_host_cross",
+    toolchain_type = "@rules_qt//tools:toolchain_type",
+)
+
+toolchain(
+    name = "qt_linux_to_filc_arm64_toolchain",
+    exec_compatible_with = [
+        "@platforms//os:linux",
+        "@platforms//cpu:x86_64",
+    ],
+    target_compatible_with = [
+        "@platforms//os:linux",
+        "@platforms//cpu:aarch64",
+        "//tools/config:filc-toolchain",
+    ],
+    toolchain = ":qt_host_cross",
+    toolchain_type = "@rules_qt//tools:toolchain_type",
+)
+
+toolchain(
+    name = "qt_linux_to_filc_x86_64_toolchain",
+    exec_compatible_with = [
+        "@platforms//os:linux",
+        "@platforms//cpu:x86_64",
+    ],
+    target_compatible_with = [
+        "@platforms//os:linux",
+        "@platforms//cpu:x86_64",
+        "//tools/config:filc-toolchain",
+    ],
+    toolchain = ":qt_host_cross",
+    toolchain_type = "@rules_qt//tools:toolchain_type",
+)

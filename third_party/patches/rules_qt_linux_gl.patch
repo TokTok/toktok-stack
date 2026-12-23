@@ -1,0 +1,11 @@
+--- a/extension/qt/linux.BUILD
++++ b/extension/qt/linux.BUILD
+@@ -13,7 +13,7 @@ load("@rules_qt//extension/qt:qt_libraries.bzl", "QT_LIBRARIES", "qt_lib_define"
+             allow_empty = True,
+         ),
+         hdrs = glob(
+-            ["include/%s/**" % include_folder],
++            ["include/%s/**" % include_folder] + (["include/GL/**", "include/KHR/**"] if name == "gui" else []),
+             allow_empty = True,
+         ),
+         data = glob(

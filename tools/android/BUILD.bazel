@@ -1,0 +1,26 @@
+load("@rules_python//python:defs.bzl", "py_binary")
+load("//third_party/python:build_defs.bzl", "mypy_test")
+
+exports_files([
+    "sign.sh.tpl",
+])
+
+py_binary(
+    name = "build_code",
+    srcs = ["build_code.py"],
+    visibility = ["//visibility:public"],
+)
+
+py_binary(
+    name = "package",
+    srcs = ["package.py"],
+    visibility = ["//visibility:public"],
+)
+
+mypy_test(
+    name = "mypy_test",
+    srcs = [
+        "build_code.py",
+        "package.py",
+    ],
+)

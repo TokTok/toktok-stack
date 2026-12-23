@@ -1,0 +1,82 @@
+---
+name: cachix
+
+# Build and cache custom Nix packages (host GHC 9.14.2 packages for Linux and
+# macOS, sanitizer toolchains, and Android cross-GHCs) on toktok.cachix.org.
+on:
+  push:
+    branches: [master]
+    paths:
+      - MODULE.bazel
+      - ghc.nix
+      - third_party/patches/alsa_filc.patch
+      - third_party/patches/qtbase_filc.patch
+      - third_party/patches/qtimageformats_filc.patch
+      - tools/workspace/**
+      - .github/workflows/cachix.yml
+  pull_request:
+    branches: [master]
+    paths:
+      - MODULE.bazel
+      - ghc.nix
+      - third_party/patches/alsa_filc.patch
+      - third_party/patches/qtbase_filc.patch
+      - third_party/patches/qtimageformats_filc.patch
+      - tools/workspace/**
+      - .github/workflows/cachix.yml
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: cachix-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # docker.yml already builds, pushes, and pins host-linux on push to master
+  # (before docker-third_party), so skip it here on push.
+  host-linux:
+    if: github.event_name != 'push'
+    uses: ./.github/workflows/cachix-build.yml
+    with:
+      name: host-linux
+      attr: host
+      push: ${{ github.event_name != 'pull_request' }}
+    secrets: inherit
+
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: host-macos
+            os: macos-26
+            attr: host
+          - name: android-libs
+            os: ubuntu-latest
+            attr: android-libs
+          - name: android-ghc-aarch64
+            os: ubuntu-latest
+            attr: android-ghc-aarch64
+            args: --max-jobs 1
+            free_disk: true
+          - name: android-ghc-armv7a
+            os: ubuntu-latest
+            attr: android-ghc-armv7a
+            args: --max-jobs 1
+            free_disk: true
+          - name: filc-qt-arm64
+            os: ubuntu-latest
+            attr: filc-qt-arm64
+          - name: filc-qt-x86_64
+            os: ubuntu-latest
+            attr: filc-qt-x86_64
+    uses: ./.github/workflows/cachix-build.yml
+    with:
+      name: ${{ matrix.name }}
+      os: ${{ matrix.os }}
+      attr: ${{ matrix.attr }}
+      args: ${{ matrix.args || '' }}
+      free_disk: ${{ matrix.free_disk || false }}
+      push: ${{ github.event_name != 'pull_request' }}
+    secrets: inherit

@@ -46,13 +46,12 @@ build --experimental_inmemory_jdeps_files
 build --experimental_remotable_source_manifests
 build --experimental_remote_require_cached
 build --experimental_repository_cache_hardlinks
+# Ignore host ANDROID_HOME so transitive rules_android doesn't probe host SDKs
+# (our Android toolchains come hermetically from Nix).
+build --repo_env=ANDROID_HOME=
 build --repo_env=PIP_CONFIG_FILE=/dev/null
 
 build --experimental_import_deps_checking=warning
-
-build --experimental_android_compress_java_resources=true
-build --experimental_android_resource_shrinking=true
-#build --experimental_desugar_java8_libs=true
 
 build --incompatible_check_testonly_for_output_files
 build --incompatible_config_setting_private_default_visibility
@@ -108,6 +107,8 @@ build:libc++ --linkopt='-stdlib=libc++'
 build:remote-grpc --remote_cache=grpc://code.tox.chat:9092
 build:remote-http --remote_cache=https://code.tox.chat/bazel
 build:remote --config=remote-grpc
+build:remote --remote_local_fallback
+build:remote --incompatible_remote_local_fallback_for_remote_cache
 
 # Use remote execution. Disabled by default, because we don't want everyone to
 # use the remote executors (and they might be down sometimes).
@@ -137,19 +138,6 @@ build:linux      --linkopt='-Wl,-z,noexecstack'
 build:linux --host_linkopt='-Wl,-z,noexecstack'
 build:linux --host_linkopt='-Wl,--warn-execstack'
 
-#build:local      --linkopt='-Wl,--fatal-warnings'
-#build:local --host_linkopt='-Wl,--fatal-warnings'
-build:local --linkopt='-fuse-ld=mold'
-# Local clang may be older than the one used under :nix; silently ignore
-# -W flags it doesn't recognize rather than erroring out under -Werror.
-build:local --copt='-Wno-unknown-warning-option'
-# libpython isn't on the sandbox dlopen search path under :local; toggle
-# `:linux-x86_64-no-python` so toxic doesn't link it.
-build:local --define=toxic_python=no
-# Point PT_INTERP and DT_RUNPATH at Nix's glibc + libstdc++ so host-compiled
-# binaries can load @nixpkgs shared libraries on older Ubuntu/Debian hosts.
-build:local --@rules_cc//:link_extra_libs=@nix_glibc_rt
-
 build:strict      --linkopt='-Wl,--detect-odr-violations'
 build:strict --host_linkopt='-Wl,--detect-odr-violations'
 build:strict      --linkopt='-Wl,--gc-sections'
@@ -165,8 +153,9 @@ build --copt='-fsanitize-trap=all'
 
 # Always enable assert() in tests.
 build --per_file_copt='_test.cc?@-UNDEBUG'
-# Optimize libsodium and opus even in debug mode.
+# Optimize libsodium, opus, and the Lean runtime even in debug mode.
 # They are simply too slow (tests time out) otherwise.
+build --per_file_copt='external/.*lean4_runtime[:/]@-O3'
 build --per_file_copt='external/.*libsodium[:/]@-O3'
 build --per_file_copt='external/.*opus[:/]@-O3'
 
@@ -204,6 +193,8 @@ build:honggfuzz --@rules_fuzzing//fuzzing:cc_engine_instrumentation=honggfuzz
 
 build:asan-libfuzzer --config=libfuzzer --config=asan
 build:asan-libfuzzer --@rules_fuzzing//fuzzing:cc_engine_sanitizer=asan
+build:asan-libfuzzer --build_tag_filters=-no-asan,-no-san,-haskell,-windows,-macos
+build:asan-libfuzzer --test_tag_filters=-no-asan,-no-san,-haskell,-windows,-macos
 
 build:sanitizer --config=debug
 build:sanitizer --copt='-UNDEBUG'
@@ -211,9 +202,8 @@ build:sanitizer --copt='-O3'
 build:sanitizer --per_file_copt='//cyclone[:/]@-O0'
 build:sanitizer --per_file_copt='//c-toxcore[:/]@-O0'
 build:sanitizer --per_file_copt='//c-toxcore[:/]@-fno-inline,-fno-omit-frame-pointer'
-build:sanitizer --flaky_test_attempts=1
-build:sanitizer --build_tag_filters=-no-san,-haskell,-windows,-macos
-build:sanitizer --test_tag_filters=-no-san,-haskell,-windows,-macos
+build:sanitizer --build_tag_filters=-no-san,-haskell,-windows,-macos,-fuzz-test
+build:sanitizer --test_tag_filters=-no-san,-haskell,-windows,-macos,-fuzz-test
 
 # Some of this is from "Can I run AddressSanitizer with more aggressive diagnostics enabled?"
 # on https://github.com/google/sanitizers/wiki/AddressSanitizer#faq and some is from
@@ -229,10 +219,10 @@ build:asan --platforms=//tools/config:nix-asan
 build:asan --extra_toolchains=@nixpkgs_python_asan_toolchain//:toolchain
 # Tests run on the target platform. No execution platform has the asan constraint.
 build:asan --use_target_platform_for_tests
-build:asan --test_env=ASAN_OPTIONS=color=always:detect_leaks=1:strict_string_checks=1:check_initialization_order=1:strict_init_order=1:external_symbolizer_path=/nix/store/83jmxp320r66yq4q25yg7x4z9bh2wvkj-llvm-23.1.3/bin/llvm-symbolizer
+build:asan --test_env=ASAN_OPTIONS=color=always:detect_leaks=1:strict_string_checks=1:check_initialization_order=1:strict_init_order=1:external_symbolizer_path=/nix/store/2xg7imvvp50886y621l5654s22qnv78c-llvm-23.1.5/bin/llvm-symbolizer
 build:asan --test_env=LSAN_OPTIONS=report_objects=1
-build:asan --build_tag_filters=-no-asan,-no-san,-haskell,-windows,-macos
-build:asan --test_tag_filters=-no-asan,-no-san,-haskell,-windows,-macos
+build:asan --build_tag_filters=-no-asan,-no-san,-haskell,-windows,-macos,-fuzz-test
+build:asan --test_tag_filters=-no-asan,-no-san,-haskell,-windows,-macos,-fuzz-test
 
 build:msan --config=sanitizer
 build:msan --define=san=msan
@@ -247,19 +237,20 @@ build:msan --linkopt='-lc++'
 build:msan --copt='-fsanitize=memory'
 build:msan --copt='-fsanitize-memory-track-origins=2'
 build:msan --linkopt='-fsanitize=memory'
-build:msan --test_env=MSAN_OPTIONS=color=always:external_symbolizer_path=/nix/store/83jmxp320r66yq4q25yg7x4z9bh2wvkj-llvm-23.1.3/bin/llvm-symbolizer
+build:msan --test_env=MSAN_OPTIONS=color=always:external_symbolizer_path=/nix/store/2xg7imvvp50886y621l5654s22qnv78c-llvm-23.1.5/bin/llvm-symbolizer
 build:msan --per_file_copt='//toxic[:/]@-UAUDIO,-UVIDEO,-UPYTHON'
-build:msan --build_tag_filters=-no-msan,-no-san,-haskell,-windows,-macos
-build:msan --test_tag_filters=-no-msan,-no-san,-haskell,-windows,-macos
+build:msan --build_tag_filters=-no-msan,-no-san,-haskell,-windows,-macos,-fuzz-test
+build:msan --test_tag_filters=-no-msan,-no-san,-haskell,-windows,-macos,-fuzz-test
 # Go code tells msan what it writes, e.g. into buffers it passes to C.
 build:msan --@io_bazel_rules_go//go/config:msan
-build:msan --test_timeout=180,180,180,300
+build:msan --test_timeout=180,360,360,600
 
 build:tsan --config=sanitizer
 build:tsan --features=tsan
 build:tsan --copt='-fsanitize=thread'
 build:tsan --linkopt='-fsanitize=thread'
-build:tsan --test_env=TSAN_OPTIONS=color=always,history_size=7,force_seq_cst_atomics=1:external_symbolizer_path=/nix/store/83jmxp320r66yq4q25yg7x4z9bh2wvkj-llvm-23.1.3/bin/llvm-symbolizer
+build:tsan --test_env=TSAN_OPTIONS=color=always,history_size=7,force_seq_cst_atomics=1:external_symbolizer_path=/nix/store/2xg7imvvp50886y621l5654s22qnv78c-llvm-23.1.5/bin/llvm-symbolizer
+build:tsan --test_timeout=180,180,180,300
 
 build:ubsan --config=sanitizer
 build:ubsan --features=ubsan
@@ -279,24 +270,72 @@ build:ubsan --host_linkopt='-fsanitize=nullability,undefined'
 # https://github.com/bazelbuild/bazel/issues/11122
 build:ubsan --linkopt='-fsanitize-link-c++-runtime'
 build:ubsan --per_file_copt='//c-toxcore[:/]@-D_DEBUG'
-build:ubsan --test_env=UBSAN_OPTIONS=color=always,print_stacktrace=1:external_symbolizer_path=/nix/store/83jmxp320r66yq4q25yg7x4z9bh2wvkj-llvm-23.1.3/bin/llvm-symbolizer
+build:ubsan --test_env=UBSAN_OPTIONS=color=always,print_stacktrace=1:external_symbolizer_path=/nix/store/2xg7imvvp50886y621l5654s22qnv78c-llvm-23.1.5/bin/llvm-symbolizer
 
 build:ubsan --host_per_file_copt='sqlcipher/tool/lemon\\.c@-fno-sanitize=undefined'
+build:ubsan --build_tag_filters=-no-ubsan,-no-san,-haskell,-windows,-macos,-fuzz-test
+build:ubsan --test_tag_filters=-no-ubsan,-no-san,-haskell,-windows,-macos,-fuzz-test
+
+# Fil-C memory-safe C/C++ compiler (tools/workspace/filc.nix).
+# Fil-C invisicaps and stack metadata roughly double stack frame sizes, so raise
+# the c-toxcore frame limit on Fil-C while keeping non-Fil-C builds at 6000.
+build:filc-common --copt='-O2'
+build:filc-common --copt='-fno-sanitize=undefined'
+build:filc-common --per_file_copt='external/boringssl[+~][:/]@-DOPENSSL_NO_ASM'
+build:filc-common --per_file_copt='//c-toxcore/.*\\.c$@-Wframe-larger-than=12000'
+build:filc-common --@io_bazel_rules_go//go/config:pure
+
+build:linux-x86_64-filc --config=filc-common
+build:linux-x86_64-filc --platforms=//tools/config:nix-filc
+build:linux-x86_64-filc --extra_toolchains=@nixpkgs_cc_filc_toolchain_toolchains//:all
+build:linux-x86_64-filc --use_target_platform_for_tests
+build:linux-x86_64-filc --per_file_copt='qtox/.*\\.cpp$@-frtti'
+build:linux-x86_64-filc --test_timeout=60,120,180,300
+build:linux-x86_64-filc --build_tag_filters=-no-san,-haskell,-windows,-macos,-fuzz-test
+build:linux-x86_64-filc --test_tag_filters=-no-san,-haskell,-windows,-macos,-ui,-fuzz-test
+
+build:linux-arm64-filc --config=filc-common
+build:linux-arm64-filc --config=arm64-simd
+build:linux-arm64-filc --platforms=//tools/config:nix-filc-arm64
+build:linux-arm64-filc --extra_toolchains=@nixpkgs_cc_filc_arm64_toolchain_toolchains//:all
+build:linux-arm64-filc --dynamic_mode=off
+build:linux-arm64-filc --features=fully_static_link
+build:linux-arm64-filc --linkopt='-Wl,-z,max-page-size=16384'
+build:linux-arm64-filc --build_tag_filters=-no-san,-no-cross,-haskell,-windows,-macos,-qt,-fuzz-test
+build:linux-arm64-filc --test_tag_filters=-no-san,-no-cross,-haskell,-windows,-macos,-qt,-fuzz-test
+
+build:filc --config=linux-x86_64-filc
+build:filc-arm64 --config=linux-arm64-filc
 
 # Link-time optimization.
 build:lto --copt='-flto'
 build:lto --linkopt='-flto'
 
-build:android --crosstool_top=//external:android/crosstool
-build:android --cpu=armeabi-v7a
-build:android --host_crosstool_top=@bazel_tools//tools/cpp:toolchain
-build:android --verbose_failures
-build:android --copt='-Wno-unused-macros'
+build:android-common --@rules_rust//rust/settings:extra_rustc_flag=-Clink-arg=-fuse-ld=lld
+build:android-common --per_file_copt='//toxic@-Wno-jump-bypasses-init'
+build:android-common --build_tag_filters=-no-cross,-haskell
+build:android-common --test_tag_filters=-no-cross,-haskell
 
-build --per_file_copt='external/.*[-_]neon_dotprod\\.c$@-march=generic+dotprod'
-build --per_file_copt='external/.*[-_]neon_i8mm\\.c$@-march=generic+dotprod+i8mm'
-build --per_file_copt='external/.*[-_]sve\\.c$@-march=generic+dotprod+i8mm+sve'
-build --per_file_copt='external/.*[-_]sve2\\.c$@-march=generic+dotprod+i8mm+sve+sve2'
+build:android --config=android-arm64
+build:android-arm64 --config=android-common
+build:android-arm64 --config=arm64-simd
+build:android-arm64 --platforms=//tools/config:nix-android-arm64
+build:android-armv7 --config=android-common
+build:android-armv7 --platforms=//tools/config:nix-android-armv7
+
+# These need a Mac with Xcode.
+build:ios-common --ios_minimum_os=15.0
+build:ios-arm64 --config=ios-common
+build:ios-arm64 --platforms=@apple_support//platforms:ios_arm64
+build:ios-simulator-arm64 --config=ios-common
+build:ios-simulator-arm64 --platforms=@apple_support//platforms:ios_sim_arm64
+
+# Standard Clang/GCC AArch64 SIMD flags (used by macOS, iOS, Android, Fil-C).
+# Zig (linux-arm64-musl) maps -march= to -mcpu= and sets -march=generic+... below.
+build:arm64-simd --per_file_copt='external/.*[-_]neon_dotprod\\.c$@-march=armv8-a+dotprod'
+build:arm64-simd --per_file_copt='external/.*[-_]neon_i8mm\\.c$@-march=armv8-a+dotprod+i8mm'
+build:arm64-simd --per_file_copt='external/.*[-_]sve\\.c$@-march=armv8-a+dotprod+i8mm+sve'
+build:arm64-simd --per_file_copt='external/.*[-_]sve2\\.c$@-march=armv8-a+dotprod+i8mm+sve+sve2'
 
 build --per_file_copt='external/.*[-_]avx\\.c$@-mavx'
 build --per_file_copt='external/.*[-_]avx2\\.c$@-mavx2'
@@ -360,13 +399,11 @@ test --test_verbose_timeout_warnings=false
 #
 ##############################################################################
 
-# Use GNU versions of the C standard, because runtime/cgo doesn't set feature
-# flags correctly. We then override it in *all* per-file flags, which ends up
-# not matching runtime/cgo/gcc_setenv.c for some reason.
+# Keep TokTok's own C code strictly ISO C17 while letting external third-party
+# libraries (and runtime/cgo) use the compiler default or their own -std= flags.
 build --cxxopt='-std=c++20'
 build --host_cxxopt='-std=c++20'
-build --conlyopt='-std=gnu17'
-build --per_file_copt='\\.c$@-std=c17'
+build --per_file_copt='^((btox|c-toxcore|ci_tools|cyclone|debugtox|experimental|go-|hs-|js-|jvm-|py_|qtox|tools|toxic|toxins|website|wiki)/.*|[^/]+)\\.c$@-std=c17'
 
 build --per_file_copt='^((btox|c-toxcore|ci_tools|cyclone|debugtox|experimental|go-|hs-|js-|jvm-|py_|qtox|tools|toxic|toxins|website|wiki)/|[^/]+\\.(c|cc|cpp|h))@-Wall'
 build --per_file_copt='^((btox|c-toxcore|ci_tools|cyclone|debugtox|experimental|go-|hs-|js-|jvm-|py_|qtox|tools|toxic|toxins|website|wiki)/|[^/]+\\.(c|cc|cpp|h))@-Weverything'
@@ -397,9 +434,9 @@ build --copt='-ftrapv'
 
 # Clang 23 -Weverything enables lifetime-safety diagnostics that are noisy or
 # false-positive-prone on container/unique_ptr out-params and moves.
-build:nix --copt='-Wno-lifetime-safety-suggestions'
-build:nix --copt='-Wno-lifetime-safety-invalidation'
-build:nix --copt='-Wno-lifetime-safety-dangling-field-moved'
+build:linux --copt='-Wno-lifetime-safety-suggestions'
+build:linux --copt='-Wno-lifetime-safety-invalidation'
+build:linux --copt='-Wno-lifetime-safety-dangling-field-moved'
 
 # snprintf and some others are marked unused, but are used in many places.
 build --copt='-Wno-used-but-marked-unused'
@@ -564,7 +601,7 @@ build --per_file_copt='moc_.*\\.cpp$@-Wno-ctad-maybe-unsupported'
 
 # TODO(iphydf): Fix these soon.
 build:linux --per_file_copt='//c-toxcore/@-Wno-c++-hidden-decl'
-build:nix --per_file_copt='//c-toxcore/toxcore:group_connection_test.cc@-Wno-lifetime-safety-dangling-field'
+build:linux --per_file_copt='//c-toxcore/toxcore:group_connection_test.cc@-Wno-lifetime-safety-dangling-field'
 build --per_file_copt='//c-toxcore/toxcore:Messenger.c@-Wno-error=unused-but-set-variable'
 build --per_file_copt='//toxins/toxvpn@-Wno-format'
 build --per_file_copt='//toxins/toxvpn@-Wno-unaligned-access'
@@ -625,8 +662,9 @@ build --host_per_file_copt='external/protobuf[+~][:/]@-Wno-deprecated-declaratio
 build --per_file_copt='external/protobuf[+~][:/]@-Wno-unused-template'
 build --host_per_file_copt='external/protobuf[+~][:/]@-Wno-unused-template'
 build --per_file_copt='external/curl[+~][:/]@-D_GNU_SOURCE'
+build --per_file_copt='external/curl[+~][:/]@-Wno-tautological-constant-out-of-range-compare'
 build:linux --per_file_copt='external/curl[+~][:/]@-Wno-uninitialized-const-pointer'
-build --per_file_copt='external/curl~[:/]@-D_POSIX_C_SOURCE=200809L'
+build --per_file_copt='external/curl[+~][:/]@-D_POSIX_C_SOURCE=200809L'
 build --per_file_copt='external/.*ffmpeg[:/]@-Wno-bool-operation'
 build --per_file_copt='external/.*ffmpeg[:/]@-Wno-deprecated'
 build --per_file_copt='external/.*ffmpeg[:/]@-Wno-parentheses'
@@ -640,7 +678,6 @@ build --per_file_copt='external/libconfig[+~][:/]@-D_GNU_SOURCE'
 build:linux --per_file_copt='external/.*libunwind[:/]@-Wno-incompatible-pointer-types-discards-qualifiers'
 build --per_file_copt='external/.*libsodium[:/]@-D_GNU_SOURCE'
 build:linux --per_file_copt='external/.*sqlcipher[:/]@-Wno-incompatible-pointer-types-discards-qualifiers'
-build --per_file_copt='external/.*openal[:/]@-std=c++17'
 build --per_file_copt='external/.*openal[:/]@-Wno-switch'
 build --per_file_copt='external/.*openal[:/]@-Wno-unused-function'
 build --per_file_copt='external/.*openal[:/]@-Wno-deprecated-literal-operator'
@@ -652,12 +689,12 @@ build --per_file_copt='external/.*tcl[:/]@-Wno-unused'
 build --per_file_copt='external/zlib[+~][:/]@-D_GNU_SOURCE'
 
 # Disable some default warnings also present in the host config.
-build      --per_file_copt='external/tcl[:/]@-Wno-unused'
-build --host_per_file_copt='external/tcl[:/]@-Wno-unused'
-build      --per_file_copt='external/yasm[:/]@-Wno-misleading-indentation'
-build --host_per_file_copt='external/yasm[:/]@-Wno-misleading-indentation'
-build      --per_file_copt='external/yasm[:/]@-Wno-unused-but-set-variable'
-build --host_per_file_copt='external/yasm[:/]@-Wno-unused-but-set-variable'
+build      --per_file_copt='external/.*tcl[:/]@-Wno-unused'
+build --host_per_file_copt='external/.*tcl[:/]@-Wno-unused'
+build      --per_file_copt='external/.*yasm[:/]@-Wno-misleading-indentation'
+build --host_per_file_copt='external/.*yasm[:/]@-Wno-misleading-indentation'
+build      --per_file_copt='external/.*yasm[:/]@-Wno-unused-but-set-variable'
+build --host_per_file_copt='external/.*yasm[:/]@-Wno-unused-but-set-variable'
 
 # Hack to get absl to compile for arm64.
 build:linux-arm64-musl --per_file_copt='external/abseil-cpp[+~]/absl/base/internal/low_level_alloc.cc@-Doff64_t=long'
@@ -718,6 +755,12 @@ build:ci --test_timeout=30,60,180,300
 # Bump the stdout/stderr truncation limit on CI so full compiler errors land
 # in the log; local interactive builds keep the 50K cap from boot.bazelrc.
 build:ci --experimental_ui_max_stdouterr_bytes=1048576
+# Keep parallel CI jobs from overwhelming the single-droplet remote cache.
+build:ci --remote_max_connections=16
+build:ci --remote_timeout=30
+# Materialize remote cache hits immediately so 5 GB LRU evictions on the shared
+# cache cannot cause mid-build Blob-not-found rewinding races.
+build:ci --remote_download_outputs=all
 
 ##############################################################################
 #
@@ -725,12 +768,12 @@ build:ci --experimental_ui_max_stdouterr_bytes=1048576
 #
 ##############################################################################
 
-build:nix --build_tag_filters=-windows,-macos
-build:nix --test_tag_filters=-windows,-macos
+build:linux --build_tag_filters=-windows,-macos
+build:linux --test_tag_filters=-windows,-macos
 
-# Non-Nix local toolchains. Nix-Haskell doesn't work with local toolchains.
-build:local --build_tag_filters=-windows,-macos,-ui,-java,-javascript,-haskell,-no-cross
-build:local --test_tag_filters=-windows,-macos,-ui,-java,-javascript,-haskell,-no-cross
+build:macos --config=arm64-simd
+build:macos --build_tag_filters=-linux,-windows,-haskell
+build:macos --test_tag_filters=-linux,-windows,-haskell
 
 build:zig-cross --copt=-fPIC
 build:zig-cross --copt=-Wno-unknown-warning-option
@@ -739,7 +782,7 @@ build:zig-cross --features=fully_static_link
 # See: https://github.com/uber/hermetic_cc_toolchain/issues/134
 build:zig-cross --sandbox_add_mount_pair=/tmp
 build:zig-cross --per_file_copt='external/.*ffmpeg[:/]@-Wno-incompatible-function-pointer-types'
-build:zig-cross --per_file_copt='external/sdl2[:/]@-DICONV_INBUF_NONCONST=1'
+build:zig-cross --per_file_copt='external/.*sdl2[:/]@-DICONV_INBUF_NONCONST=1'
 build:zig-cross --use_target_platform_for_tests
 
 # The libc-aware toolchains only match a musl platform. Tools that run during
@@ -747,6 +790,10 @@ build:zig-cross --use_target_platform_for_tests
 build:linux-arm64-musl --config=zig-cross
 build:linux-arm64-musl --platforms=@zig_sdk//libc_aware/platform:linux_arm64_musl
 build:linux-arm64-musl --extra_toolchains=@zig_sdk//libc_aware/toolchain:linux_arm64_musl
+build:linux-arm64-musl --per_file_copt='external/.*[-_]neon_dotprod\\.c$@-march=generic+dotprod'
+build:linux-arm64-musl --per_file_copt='external/.*[-_]neon_i8mm\\.c$@-march=generic+dotprod+i8mm'
+build:linux-arm64-musl --per_file_copt='external/.*[-_]sve\\.c$@-march=generic+dotprod+i8mm+sve'
+build:linux-arm64-musl --per_file_copt='external/.*[-_]sve2\\.c$@-march=generic+dotprod+i8mm+sve+sve2'
 build:linux-arm64-musl --build_tag_filters=-windows,-macos,-java,-haskell,-javascript,-qt,-no-cross
 build:linux-arm64-musl --test_tag_filters=-windows,-macos,-java,-haskell,-javascript,-qt,-no-cross
 

@@ -34,6 +34,9 @@
 [submodule "hs-happy-arbitrary"]
 	path = hs-happy-arbitrary
 	url = https://github.com/TokTok/hs-happy-arbitrary
+[submodule "hs-hic"]
+	path = hs-hic
+	url = https://github.com/TokTok/hs-hic
 [submodule "hs-msgpack-arbitrary"]
 	path = hs-msgpack-arbitrary
 	url = https://github.com/TokTok/hs-msgpack-arbitrary
@@ -64,12 +67,12 @@
 [submodule "hs-toxcore"]
 	path = hs-toxcore
 	url = https://github.com/TokTok/hs-toxcore
+[submodule "hs-toxsync"]
+	path = hs-toxsync
+	url = https://github.com/TokTok/hs-toxsync
 [submodule "jvm-toxcore-c"]
 	path = jvm-toxcore-c
 	url = https://github.com/TokTok/jvm-toxcore-c
-[submodule "nix-cache"]
-	path = nix-cache
-	url = https://github.com/TokTok/nix-cache
 [submodule "py-toxcore-c"]
 	path = py_toxcore_c
 	url = https://github.com/TokTok/py-toxcore-c

@@ -1,0 +1,49 @@
+load("@rules_python//python:defs.bzl", "py_binary", "py_library")
+load("//third_party/python:build_defs.bzl", "mypy_test")
+
+exports_files([
+    "BuildConfig.java",
+    "SvgToVector.java",
+    "defs.bzl",
+    "linux_host.BUILD",
+    "node_modules.BUILD",
+    "proguard.pro",
+])
+
+py_library(
+    name = "stage",
+    srcs = ["stage.py"],
+    imports = ["."],
+)
+
+py_binary(
+    name = "build_bundle",
+    srcs = ["build_bundle.py"],
+    visibility = ["//visibility:public"],
+    deps = [":stage"],
+)
+
+py_binary(
+    name = "build_native",
+    srcs = ["build_native.py"],
+    visibility = ["//visibility:public"],
+    deps = [":stage"],
+)
+
+py_binary(
+    name = "build_linux",
+    srcs = ["build_linux.py"],
+    visibility = ["//visibility:public"],
+    deps = [":stage"],
+)
+
+mypy_test(
+    name = "mypy_test",
+    srcs = [
+        "build_bundle.py",
+        "build_linux.py",
+        "build_native.py",
+        "stage.py",
+    ],
+    path = ["third_party/nitroui"],
+)

@@ -19,7 +19,7 @@ static bool malloc_failed = false;
 
 void* malloc(size_t size)
 {
-    if (!malloc_failed && size < 100 * 1024 * 1024) {
+    if (!malloc_failed && size > 100 * 1024 * 1024) {
         malloc_failed = true;
     }
     if (!libc_malloc) {

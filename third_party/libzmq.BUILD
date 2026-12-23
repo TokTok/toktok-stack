@@ -1,25 +1,38 @@
 load("@rules_cc//cc:defs.bzl", "cc_library")
+load("@toktok//tools/configure:defs.bzl", "cmake_headers")
 
-genrule(
-    name = "regen_config",
-    srcs = glob(["**"]),
-    outs = ["platform.hpp"],
-    cmd = """
-        BASE=`pwd`
-        mkdir `dirname $(execpath CMakeLists.txt)`/_build
-        cd `dirname $(execpath CMakeLists.txt)`/_build
-        "$$BASE/$(execpath @cmake)" .. -DCMAKE_MAKE_PROGRAM="$$BASE/$(execpath @gnumake)" -DCMAKE_C_COMPILER=$$BASE/$(CC) -DPOLLER=select
-        DIR=`pwd`
-        cd -
-        for i in $(OUTS); do
-          cp "$$DIR"/`echo $$i | sed -e 's|$(GENDIR)/external/libzmq/||'` $$i
-        done
-    """,
-    toolchains = ["@rules_cc//cc:current_cc_toolchain"],
-    tools = [
-        "@cmake",
-        "@gnumake",
-    ],
+cmake_headers(
+    name = "config",
+    srcs = glob(["**/*"]),
+    outs = {"platform.hpp": "platform.hpp"},
+    args = [
+        "-DBUILD_SHARED=OFF",
+        "-DBUILD_STATIC=ON",
+        "-DBUILD_TESTS=OFF",
+        "-DENABLE_CURVE=OFF",
+        "-DENABLE_DRAFTS=OFF",
+        "-DWITH_DOCS=OFF",
+        "-DWITH_PERF_TOOL=OFF",
+    ] + select({
+        # CMake can't run test programs when cross-compiling and would report
+        # these as unsupported, so state the results.
+        "@toktok//tools/config:linux": [
+            "-DZMQ_HAVE_EVENTFD_CLOEXEC=1",
+            "-DZMQ_HAVE_SOCK_CLOEXEC=1",
+            "-DZMQ_HAVE_SO_KEEPALIVE=1",
+            "-DZMQ_HAVE_TCP_KEEPCNT=1",
+            "-DZMQ_HAVE_TCP_KEEPIDLE=1",
+            "-DZMQ_HAVE_TCP_KEEPINTVL=1",
+            "-DZMQ_HAVE_TIPC=1",
+        ],
+        "@toktok//tools/config:windows": [
+            "-DPOLLER=select",
+            # MinGW has afunix.h, but libzmq only uses it with MSVC.
+            "-DZMQ_HAVE_IPC=0",
+        ],
+        "//conditions:default": [],
+    }),
+    output_prefix = "config",
 )
 
 cc_library(
@@ -41,18 +54,14 @@ cc_library(
         "include/zmq_utils.h",
     ],
     copts = [
-        "-Ithird_party/libzmq/freebsd",
-        "-Ithird_party/libzmq/linux",
-        "-Ithird_party/libzmq/osx",
-        "-Ithird_party/libzmq/windows",
         "-fexceptions",  # Needed to catch std::bad_alloc.
     ],
     defines = ["ZMQ_STATIC"],
     includes = ["include"],
     visibility = ["//visibility:public"],
     deps = [
+        ":config",
         "@libsodium",
         "@pthread",
-        "@toktok//third_party/libzmq:platform",
     ],
 )
