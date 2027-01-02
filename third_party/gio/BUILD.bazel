@@ -1,0 +1,5 @@
+exports_files([
+    "defs.bzl",
+    "linux.BUILD",
+    "res/values/gio_themes.xml",
+])

@@ -1,5 +1,10 @@
 load("@rules_cc//cc:defs.bzl", "cc_library")
 
+_LINUX_X86_64 = [
+    "@platforms//os:linux",
+    "@platforms//cpu:x86_64",
+]
+
 cc_library(
     name = "glib-2.0",
     srcs = glob(
@@ -17,6 +22,7 @@ cc_library(
         "include/glib-2.0",
         "lib/glib-2.0/include",
     ],
+    target_compatible_with = _LINUX_X86_64,
     visibility = ["//visibility:public"],
 )
 
@@ -32,6 +38,7 @@ cc_library(
         "include/glib-2.0/gmodule/**/*.h",
     ]),
     includes = ["include/glib-2.0"],
+    target_compatible_with = _LINUX_X86_64,
     visibility = ["//visibility:public"],
     deps = [":glib-2.0"],
 )
@@ -50,6 +57,7 @@ cc_library(
         "include/glib-2.0",
         "lib/glib-2.0/include",
     ],
+    target_compatible_with = _LINUX_X86_64,
     visibility = ["//visibility:public"],
     deps = [
         ":glib-2.0",

@@ -1,0 +1,46 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "env_json.BUILD",
+    "libs.BUILD",
+])
+
+alias(
+    name = "crypto",
+    actual = select({
+        "//tools/config:android-arm64": "@android_arm64_libs//:crypto",
+        "//tools/config:android-armv7": "@android_armv7_libs//:crypto",
+    }),
+    tags = ["manual"],
+    target_compatible_with = ["@platforms//os:android"],
+)
+
+alias(
+    name = "haskell_runtime_libs",
+    actual = select({
+        "//tools/config:android-arm64": "@android_arm64_ghc_runtime_libs//:haskell-runtime-libs",
+        "//tools/config:android-armv7": "@android_armv7_ghc_runtime_libs//:haskell-runtime-libs",
+    }),
+    tags = ["manual"],
+    target_compatible_with = ["@platforms//os:android"],
+)
+
+alias(
+    name = "aaudio_api28",
+    actual = select({
+        "//tools/config:android-arm64": "@android_arm64_libs//:aaudio_api28",
+        "//tools/config:android-armv7": "@android_armv7_libs//:aaudio_api28",
+    }),
+    tags = ["manual"],
+    target_compatible_with = ["@platforms//os:android"],
+)
+
+alias(
+    name = "libcxx_shared",
+    actual = select({
+        "//tools/config:android-arm64": "@android_arm64_libs//:libcxx_shared",
+        "//tools/config:android-armv7": "@android_armv7_libs//:libcxx_shared",
+    }),
+    tags = ["manual"],
+    target_compatible_with = ["@platforms//os:android"],
+)

@@ -1,0 +1,11 @@
+load("@rules_cc//cc:defs.bzl", "cc_library")
+
+exports_files(["runtime.BUILD"])
+
+cc_library(
+    name = "icu",
+    hdrs = ["icu/icu.h"],
+    includes = ["icu"],
+    target_compatible_with = ["@platforms//os:windows"],
+    visibility = ["//visibility:public"],
+)

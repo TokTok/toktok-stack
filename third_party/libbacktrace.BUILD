@@ -1,7 +1,8 @@
 load("@rules_cc//cc:defs.bzl", "cc_library")
+load("@toktok//tools/configure:defs.bzl", "autotools_host_args", "configure_headers")
 
-genrule(
-    name = "regen_config",
+configure_headers(
+    name = "config",
     srcs = [
         "Makefile.in",
         "backtrace.h",
@@ -9,25 +10,18 @@ genrule(
         "config.guess",
         "config.h.in",
         "config.sub",
-        "configure",
+        "filetype.awk",
         "install-debuginfo-for-buildid.sh.in",
         "install-sh",
         "missing",
     ],
-    outs = [
-        "backtrace-supported.h",
-        "config.h",
-    ],
-    cmd = """
-        SRCDIR="$$(dirname $(execpath configure))"
-        "$$SRCDIR/configure" CC="$(CC)" AR="$(AR)" LD="$(CC)" \
-            || (cat config.log && false)
-        sed -i -e 's/#define BACKTRACE_ELF_SIZE unused/#define BACKTRACE_ELF_SIZE 64/' config.h
-
-        cp "backtrace-supported.h" "$(execpath backtrace-supported.h)"
-        cp "config.h" "$(execpath config.h)"
-    """,
-    toolchains = ["@rules_cc//cc:current_cc_toolchain"],
+    outs = {
+        "backtrace-supported.h": "backtrace-supported.h",
+        "config.h": "config.h",
+    },
+    args = autotools_host_args(),
+    configure = "configure",
+    output_prefix = "config",
 )
 
 cc_library(
@@ -46,12 +40,12 @@ cc_library(
         "read.c",
         "sort.c",
         "state.c",
-        "@toktok//third_party/libbacktrace:config",
     ] + select({
+        "@platforms//os:osx": ["macho.c"],
         "@platforms//os:windows": ["pecoff.c"],
         "//conditions:default": ["elf.c"],
     }),
     hdrs = ["backtrace.h"],
-    copts = ["-I$(GENDIR)/third_party/libbacktrace"],
     visibility = ["//visibility:public"],
+    deps = [":config"],
 )

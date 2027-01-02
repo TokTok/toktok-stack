@@ -22,14 +22,37 @@ def _non_module_deps_impl(ctx):
             "-optl=-Wl,--no-fatal-warnings",
         ],
         nix_file = "//:ghc.nix",
+        nix_file_deps = ["//tools/workspace:haskell_overrides.nix"],
         register = False,
         repository = "@nixpkgs",
-        version = "9.10.3",
+        version = "9.14.2",
     )
 
     nixpkgs_package(
         name = "bash",
         build_file = "//third_party:bash.BUILD",
+        repository = "@nixpkgs",
+    )
+
+    nixpkgs_package(
+        name = "bun",
+        attribute_path = "bun",
+        build_file_content = """
+package(default_visibility = ["//visibility:public"])
+exports_files(["bin/bun"])
+filegroup(name = "bun", srcs = ["bin/bun"])
+""",
+        repository = "@nixpkgs",
+    )
+
+    nixpkgs_package(
+        name = "ninja",
+        attribute_path = "ninja",
+        build_file_content = """
+package(default_visibility = ["//visibility:public"])
+exports_files(["bin/ninja"])
+filegroup(name = "ninja", srcs = ["bin/ninja"])
+""",
         repository = "@nixpkgs",
     )
 
@@ -107,18 +130,19 @@ def _non_module_deps_impl(ctx):
 
     nixpkgs_package(
         name = "haskellPackages.hspec-discover",
+        attribute_path = "hspec-discover",
         build_file = "//third_party/haskell:hspec-discover.BUILD",
-        nix_file_content = """
-            let pkgs = import <nixpkgs> {}; in
-            pkgs.haskell.lib.compose.justStaticExecutables pkgs.haskellPackages.hspec-discover
-        """,
+        nix_file = "//:ghc.nix",
+        nix_file_deps = ["//tools/workspace:haskell_overrides.nix"],
         repository = "@nixpkgs",
     )
 
     nixpkgs_package(
         name = "haskellPackages.c2hs",
+        attribute_path = "c2hs",
         build_file = "//third_party/haskell:c2hs.BUILD",
-        nix_file = "//tools/workspace:c2hs.nix",
+        nix_file = "//:ghc.nix",
+        nix_file_deps = ["//tools/workspace:haskell_overrides.nix"],
         repository = "@nixpkgs",
     )
 
@@ -204,9 +228,11 @@ def _non_module_deps_impl(ctx):
     # https://github.com/jedisct1/libsodium/tree/stable
     new_github_archive(
         name = "libsodium",
-        integrity = "sha256-6lBZFumnoIC2PIOswlwlAAr1va1C8wwvMMt++85VqXU=",
+        integrity = "sha256-2n2LNTReA251CgeiQqK1yYaL0THBIahyereTNQksjVk=",
+        patch_args = ["-p1"],
+        patches = ["//third_party/patches:libsodium_filc.patch"],
         repo = "jedisct1/libsodium",
-        version = "0a5f2423db76c6fd323c5496b8635bf84b3cf040",
+        version = "b6616bbdbd47ab4f5051c9ce69bf1a731ea13512",
     )
 
     # https://ftp.gnu.org/pub/gnu/ncurses
@@ -226,7 +252,10 @@ def _non_module_deps_impl(ctx):
         build_file = "//third_party:ev.BUILD",
         sha256 = "507eb7b8d1015fbec5b935f34ebed15bf346bed04a11ab82b8eee848c4205aea",
         strip_prefix = "libev-4.33",
-        urls = ["http://dist.schmorp.de/libev/libev-4.33.tar.gz"],
+        urls = [
+            "https://deb.debian.org/debian/pool/main/libe/libev/libev_4.33.orig.tar.gz",
+            "http://dist.schmorp.de/libev/libev-4.33.tar.gz",
+        ],
     )
 
     # https://github.com/FFmpeg/nv-codec-headers
@@ -241,6 +270,8 @@ def _non_module_deps_impl(ctx):
     http_archive(
         name = "ffmpeg",
         build_file = "//third_party:ffmpeg.BUILD",
+        patch_args = ["-p1"],
+        patches = ["//third_party/patches:ffmpeg_filc.patch"],
         sha256 = "1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433",
         strip_prefix = "ffmpeg-9.1",
         urls = ["https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz"],
@@ -264,9 +295,9 @@ def _non_module_deps_impl(ctx):
 
     new_github_archive(
         name = "kimageformats",
-        integrity = "sha256-MyH1YZz8zHSUL6L6wgqEY7W7GBCYZLckMkaEOcWUgzM=",
+        integrity = "sha256-fgwJ4A2XfxZi85edr8+Hi6k1T4fzzN8HkMNRM9A599E=",
         repo = "KDE/kimageformats",
-        version = "v6.10.0",
+        version = "v6.33.0",
     )
 
     http_archive(
@@ -280,9 +311,9 @@ def _non_module_deps_impl(ctx):
     # https://github.com/libexif/libexif
     new_github_archive(
         name = "libexif",
-        integrity = "sha256-tsLrkGxLL/VgM1k3AF9M5Ev02UCzGllAcUSI9usAOQU=",
+        integrity = "sha256-aav5H/ks7rLba595y3uQCmf/jvDMxvIjwzwDcbCCP6k=",
         repo = "libexif/libexif",
-        version = "8f013418c2ee71f7aaa81b1699e48d9d3c22dd9b",
+        version = "a1d6b20005d3abc325982608d455141370a5db20",
     )
 
     # https://github.com/fukuchi/libqrencode
@@ -296,9 +327,11 @@ def _non_module_deps_impl(ctx):
     # https://github.com/webmproject/libvpx
     new_github_archive(
         name = "libvpx",
+        patch_args = ["-p1"],
+        patches = ["//third_party/patches:libvpx_filc.patch"],
         repo = "webmproject/libvpx",
-        sha256 = "9c4bd72226fe644f7283613cd624c80dbef1da413092a496393d16395206c291",
-        version = "v1.15.0",
+        sha256 = "7c23e98494b8896f128af9661c4c02ea9d4913ea6006898347030683d7686517",
+        version = "v1.17.0",
     )
 
     # https://github.com/zeromq/libzmq
@@ -312,17 +345,19 @@ def _non_module_deps_impl(ctx):
     # https://github.com/kcat/openal-soft
     new_github_archive(
         name = "openal",
+        patch_args = ["-p1"],
+        patches = ["//third_party/patches:openal_android.patch"],
         repo = "kcat/openal-soft",
-        sha256 = "4acd4cdd3295658c8cfdf53b67782f6812ab9499913ed2dc9acc03c6cf7329c5",
-        version = "openal-soft-1.20.1",
+        sha256 = "47e22c066dffa2f65a1747272978344db845dcef9c7ee118449ec560a44adc8f",
+        version = "1.25.2",
     )
 
     # https://github.com/cisco/openh264
     new_github_archive(
         name = "openh264",
         repo = "cisco/openh264",
-        sha256 = "b1ca643eadbbf16f74c86a66ab487f38691d8dbdda435683b149b2ce2c8077ec",
-        version = "v2.6.0",
+        sha256 = "fce7cfe9d453da015f1dcae8ab80de0b69ae7cdd1fdd48af3f02fedbaf02b574",
+        version = "v2.7.0",
     )
 
     # https://github.com/xiph/opus
@@ -376,9 +411,27 @@ cc_library(
     http_archive(
         name = "libxz",
         build_file = "//third_party:libxz.BUILD",
-        sha256 = "b1d45295d3f71f25a4c9101bd7c8d16cb56348bbef3bbc738da0351e17c73317",
-        strip_prefix = "xz-5.6.3",
-        urls = ["https://github.com/tukaani-project/xz/releases/download/v5.6.3/xz-5.6.3.tar.gz"],
+        sha256 = "7393bd41ebac79c9817547f27b599a55db5574978f5902453f5a9e6665fec789",
+        strip_prefix = "xz-5.8.5",
+        urls = ["https://github.com/tukaani-project/xz/releases/download/v5.8.5/xz-5.8.5.tar.gz"],
+    )
+
+    # https://github.com/mackron/miniaudio/releases
+    http_archive(
+        name = "miniaudio",
+        build_file = "//third_party:all_files.BUILD",
+        sha256 = "838ba55a21c9142adf7b76bdc4351e5cd8b7ae128f46b25ec25f94ae9969c600",
+        strip_prefix = "miniaudio-0.11.26",
+        urls = ["https://github.com/mackron/miniaudio/archive/refs/tags/0.11.26.tar.gz"],
+    )
+
+    # https://github.com/xiph/speexdsp/releases
+    http_archive(
+        name = "speexdsp",
+        build_file = "//third_party:all_files.BUILD",
+        sha256 = "d17ca363654556a4ff1d02cc13d9eb1fc5a8642c90b40bd54ce266c3807b91a7",
+        strip_prefix = "speexdsp-SpeexDSP-1.2.1",
+        urls = ["https://github.com/xiph/speexdsp/archive/refs/tags/SpeexDSP-1.2.1.tar.gz"],
     )
 
     http_archive(
@@ -392,9 +445,11 @@ cc_library(
     # https://github.com/sqlcipher/sqlcipher
     new_github_archive(
         name = "sqlcipher",
+        patch_args = ["-p1"],
+        patches = ["//third_party/patches:sqlcipher_filc.patch"],
         repo = "sqlcipher/sqlcipher",
-        sha256 = "93a7475183d47e2d33f85aefa7518e8730796f103612d36ae191ae56209104e0",
-        version = "v4.6.1",
+        sha256 = "bbeeb8559c25d143b135a0000244e0e70351c292c52ae5feb9a3bd41b25c19e0",
+        version = "v4.22.0",
     )
 
     # https://github.com/tcltk/tcl
@@ -437,71 +492,13 @@ filegroup(name = "libGL", srcs = ["lib/libGL.so.1"])
     )
 
     # Software OpenGL (llvmpipe) and Xvfb for headless UI tests.
-    # Built minimal (llvmpipe-only, no Vulkan/OpenCL/GPU drivers) against
-    # rustc.llvmPackages so /nix/store shares a single LLVM instead of pulling
-    # a second libLLVM closure (~578 MB) plus unused GPU drivers (~262 MB).
     nixpkgs_package(
         name = "mesa",
         build_file_content = """
 package(default_visibility = ["//visibility:public"])
 filegroup(name = "egl_vendor", srcs = ["share/glvnd/egl_vendor.d/50_mesa.json"])
 """,
-        nix_file_content = """
-let
-  pkgs = import <nixpkgs> {};
-in
-((pkgs.mesa.override {
-  llvmPackages = pkgs.rustc.llvmPackages;
-  galliumDrivers = [ "llvmpipe" ];
-  vulkanDrivers = [ ];
-  vulkanLayers = [ ];
-  eglPlatforms = [ "x11" ];
-  enablePatentEncumberedCodecs = false;
-  withValgrind = false;
-}).overrideAttrs (old: {
-  outputs = [ "out" ];
-  separateDebugInfo = false;
-  buildInputs = builtins.filter (
-    p:
-    let
-      name = pkgs.lib.toLower (p.pname or p.name or "");
-    in
-    !(builtins.elem name [
-      "libva"
-      "libva-minimal"
-      "mesa-libclc"
-      "spirv-llvm-translator"
-    ])
-  ) old.buildInputs;
-  mesonFlags =
-    (builtins.filter (
-      f:
-      !(pkgs.lib.hasPrefix "-Dgallium-rusticl" f)
-      && !(pkgs.lib.hasPrefix "-Dteflon" f)
-      && !(pkgs.lib.hasPrefix "-Dtools=" f)
-      && !(pkgs.lib.hasPrefix "-Dinstall-mesa-clc" f)
-      && !(pkgs.lib.hasPrefix "-Dinstall-precomp-compiler" f)
-      && !(pkgs.lib.hasPrefix "-Dintel-rt" f)
-    ) old.mesonFlags)
-    ++ [
-      "-Dgallium-rusticl=false"
-      "-Dgallium-va=disabled"
-      "-Dteflon=false"
-      "-Dintel-rt=disabled"
-    ];
-  postInstall = "";
-  postFixup = ''
-    for js in $out/share/glvnd/egl_vendor.d/*.json; do
-      substituteInPlace "$js" --replace-fail '"libEGL_' '"'"$out/lib/libEGL_"
-    done
-    rm -f $out/lib/pkgconfig/dri.pc
-    for header in ${toString pkgs.mesa-gl-headers.headers}; do
-      rm -f $out/$header
-    done
-    find $out -type d -empty -delete
-  '';
-}))
-""",
+        nix_file = "//tools/workspace:mesa.nix",
         repository = "@nixpkgs",
     )
 
@@ -635,15 +632,22 @@ filegroup(name = "bin", srcs = ["bin/yasm"])
     )
 
     nixpkgs_package(
-        name = "gmp",
-        build_file = "//third_party:gmp.BUILD",
+        name = "lean4_runtime",
+        build_file = "//third_party/lean:runtime.BUILD",
+        nix_file = "//tools/workspace:lean4_runtime.nix",
+        nix_file_deps = ["//third_party/patches:lean4_filc.patch"],
         repository = "@nixpkgs",
     )
 
-    nixpkgs_package(
+    # https://github.com/libuv/libuv/releases
+    http_archive(
         name = "libuv",
         build_file = "//third_party:libuv.BUILD",
-        repository = "@nixpkgs",
+        integrity = "sha256-J58/Z6JLuZIf6ZnKbNXjMvrejVFYc++boFS3DnCjHZ4=",
+        patch_args = ["-p1"],
+        patches = ["//third_party/patches:libuv_filc.patch"],
+        strip_prefix = "libuv-1.53.0",
+        urls = ["https://github.com/libuv/libuv/archive/refs/tags/v1.53.0.tar.gz"],
     )
 
     nixpkgs_package(
@@ -727,6 +731,161 @@ pkgs.buildEnv {
     )
 
     nixpkgs_package(
+        name = "gio_linux",
+        build_file = "//third_party/gio:linux.BUILD",
+        nix_file_content = """
+let pkgs = import <nixpkgs> {}; in
+pkgs.buildEnv {
+  name = "gio-linux";
+  paths = with pkgs; [
+    libglvnd.out
+    libglvnd.dev
+    libxkbcommon.out
+    libxkbcommon.dev
+    wayland.out
+    wayland.dev
+    vulkan-headers
+    libx11.out
+    libx11.dev
+    libxcursor.out
+    libxcursor.dev
+    libxfixes.out
+    libxfixes.dev
+    libxcb.out
+    libxcb.dev
+  ];
+  pathsToLink = [ "/include" "/lib" ];
+}
+""",
+        repository = "@nixpkgs",
+    )
+
+    nixpkgs_package(
+        name = "libpulseaudio",
+        build_file = "//third_party:libpulseaudio.BUILD",
+        nix_file_content = """
+let pkgs = import <nixpkgs> {}; in
+pkgs.buildEnv {
+  name = "libpulseaudio";
+  paths = [ pkgs.libpulseaudio.out pkgs.libpulseaudio.dev ];
+  pathsToLink = [ "/include" "/lib" ];
+}
+""",
+        repository = "@nixpkgs",
+    )
+
+    nixpkgs_package(
+        name = "python3_fonttools",
+        build_file_content = """
+package(default_visibility = ["//visibility:public"])
+exports_files(["bin/python3", "bin/pyftsubset"])
+""",
+        nix_file_content = """
+let pkgs = import <nixpkgs> {}; in
+pkgs.python3.withPackages (p: [ p.fonttools ])
+""",
+        repository = "@nixpkgs",
+    )
+
+    nixpkgs_package(
+        name = "noto_emoji_fonts",
+        build_file_content = """
+package(default_visibility = ["//visibility:public"])
+exports_files([
+    "LICENSE",
+    "NotoColorEmoji.ttf",
+    "NotoEmoji.ttf",
+    "OFL.txt",
+])
+""",
+        nix_file_content = """
+let
+  pkgs = import <nixpkgs> {};
+  colorBase = "https://raw.githubusercontent.com/googlefonts/noto-emoji/v2.051/fonts/";
+  monoBase = "https://github.com/google/fonts/raw/8b0a1d0f5983c89bc2b93f1b5fb55f9e252744b5/ofl/notoemoji/";
+  colorTtf = pkgs.fetchurl {
+    url = "${colorBase}NotoColorEmoji.ttf";
+    sha256 = "72a635cb3d2f3524c51620cdde406b217204e8a6a06c6a096ff8ed4b5fd6e27b";
+  };
+  colorLicense = pkgs.fetchurl {
+    url = "${colorBase}LICENSE";
+    sha256 = "6a73f9541c2de74158c0e7cf6b0a58ef774f5a780bf191f2d7ec9cc53efe2bf2";
+  };
+  monoTtf = pkgs.fetchurl {
+    url = "${monoBase}NotoEmoji%5Bwght%5D.ttf";
+    sha256 = "de6c18832938afc99caf132b39d6a30a19bac7f2e812e28db2535b4608d27551";
+  };
+  monoOfl = pkgs.fetchurl {
+    url = "${monoBase}OFL.txt";
+    sha256 = "500bb1ccf43df7bbb522112f9133a52b16e1c35e809632f5d8609b179152de5b";
+  };
+in
+pkgs.linkFarm "noto-emoji-fonts" {
+  "NotoColorEmoji.ttf" = colorTtf;
+  "LICENSE" = colorLicense;
+  "NotoEmoji.ttf" = monoTtf;
+  "OFL.txt" = monoOfl;
+}
+""",
+        repository = "@nixpkgs",
+    )
+
+    nixpkgs_package(
+        name = "kivy_roboto_fonts",
+        build_file_content = """
+package(default_visibility = ["//visibility:public"])
+exports_files([
+    "Roboto-Bold.ttf",
+    "Roboto-BoldItalic.ttf",
+    "Roboto-Italic.ttf",
+    "Roboto-Regular.ttf",
+])
+""",
+        nix_file_content = """
+let
+  pkgs = import <nixpkgs> {};
+  base = "https://raw.githubusercontent.com/kivy/kivy/2.3.1/kivy/data/fonts/";
+  regular = pkgs.fetchurl {
+    url = "${base}Roboto-Regular.ttf";
+    sha256 = "f0e5a21bf5c95e4c1bce2be98a3656ebcc6d42a21f41c4e3ebf69dd815702e54";
+  };
+  italic = pkgs.fetchurl {
+    url = "${base}Roboto-Italic.ttf";
+    sha256 = "044d2e3e3a17da487da46fc38cbd0a729deb9af044e563f66f8cdbc57421277e";
+  };
+  bold = pkgs.fetchurl {
+    url = "${base}Roboto-Bold.ttf";
+    sha256 = "ef2ab0e402d5cb9de893e263a2c44e57f57fec3974b0d981bfe84dec3dae83a1";
+  };
+  boldItalic = pkgs.fetchurl {
+    url = "${base}Roboto-BoldItalic.ttf";
+    sha256 = "3157773ff81c4eb0883936e27054c05ed342beeef83a430a1d998213822d3da1";
+  };
+in
+pkgs.linkFarm "kivy-roboto-fonts" {
+  "Roboto-Regular.ttf" = regular;
+  "Roboto-Italic.ttf" = italic;
+  "Roboto-Bold.ttf" = bold;
+  "Roboto-BoldItalic.ttf" = boldItalic;
+}
+""",
+        repository = "@nixpkgs",
+    )
+
+    nixpkgs_package(
+        name = "test_fonts",
+        build_file_content = """
+package(default_visibility = ["//visibility:public"])
+filegroup(
+    name = "fontconfig",
+    srcs = ["etc"],
+)
+""",
+        nix_file = "//tools/workspace:test_fonts.nix",
+        repository = "@nixpkgs",
+    )
+
+    nixpkgs_package(
         name = "gstreamer",
         build_file = "//third_party:gstreamer.BUILD",
         nix_file_content = """
@@ -763,59 +922,7 @@ pkgs.buildEnv {
     nixpkgs_package(
         name = "libpurple",
         build_file = "//third_party:libpurple.BUILD",
-        nix_file_content = """
-let pkgs = import <nixpkgs> {}; in
-pkgs.stdenv.mkDerivation rec {
-  pname = "libpurple";
-  version = "2.14.14";
-  src = pkgs.fetchurl {
-    url = "mirror://sourceforge/pidgin/pidgin-${version}.tar.bz2";
-    sha256 = "0ffc9994def10260f98a55cd132deefa8dc4a9835451cc0e982747bd458e2356";
-  };
-  # Fix two missing gst_object_unref calls after gst_bin_get_by_name in 2.14.14.
-  postPatch = ''
-    substituteInPlace libpurple/media/backend-fs2.c \\
-      --replace-fail 'g_object_set(volume, "mute", active, NULL);' \\
-                     'g_object_set(volume, "mute", active, NULL); gst_object_unref(volume);' \\
-      --replace-fail 'g_object_set(volume, "volume", level/10.0, NULL);' \\
-                     'g_object_set(volume, "volume", level/10.0, NULL); gst_object_unref(volume);'
-  '';
-  nativeBuildInputs = [ pkgs.pkg-config ];
-  buildInputs = [
-    pkgs.farstream
-    pkgs.glib
-    pkgs.gst_all_1.gst-plugins-base
-    pkgs.gst_all_1.gstreamer
-    pkgs.libxml2
-  ];
-  configureFlags = [
-    "--disable-gtkui"
-    "--disable-consoleui"
-    "--disable-screensaver"
-    "--disable-sm"
-    "--disable-gtkspell"
-    "--disable-gevolution"
-    "--enable-gstreamer"
-    "--with-gstreamer=1.0"
-    "--enable-vv"
-    "--disable-idn"
-    "--disable-meanwhile"
-    "--disable-avahi"
-    "--disable-dbus"
-    "--disable-perl"
-    "--disable-tcl"
-    "--disable-nss"
-    "--disable-gnutls"
-    "--disable-nls"
-    "--disable-cyrus-sasl"
-    "--disable-schemas-install"
-    "--with-dynamic-prpls="
-    "--with-static-prpls="
-  ];
-  env.NIX_CFLAGS_COMPILE = "-Wno-error=incompatible-pointer-types -Wno-error=int-conversion";
-  enableParallelBuilding = true;
-}
-""",
+        nix_file = "//tools/workspace:libpurple.nix",
         repository = "@nixpkgs",
     )
 
@@ -841,7 +948,7 @@ pkgs.stdenv.mkDerivation rec {
 let pkgs = import <nixpkgs> {}; in
 pkgs.buildEnv {
   name = "qt";
-  paths = with pkgs.qt6; [ qtbase qtdeclarative qtmultimedia qtremoteobjects qtsvg qttools qtwayland ];
+  paths = (with pkgs.qt6; [ qtbase qtdeclarative qtmultimedia qtremoteobjects qtsvg qttools qtwayland ]) ++ [ pkgs.libGL.dev ];
   pathsToLink = [ "/bin" "/include" "/lib" "/libexec" "/metatypes" "/modules" ];
   extraOutputsToInstall = [ "out" "dev" ];
   postBuild = ''
@@ -850,6 +957,34 @@ pkgs.buildEnv {
   '';
 }
 """,
+        repository = "@nixpkgs",
+    )
+
+    nixpkgs_package(
+        name = "qt_filc_arm64",
+        build_file = "//third_party/qt:filc_arm64.BUILD",
+        nix_file = "//tools/workspace:filc_qt.nix",
+        nix_file_deps = [
+            "//third_party/patches:qtbase_filc.patch",
+            "//tools/workspace:filc.nix",
+            "//tools/workspace:filc_cc_wrapper.py",
+            "//tools/workspace:filc_sarcasm.luau",
+        ],
+        repository = "@nixpkgs",
+    )
+
+    nixpkgs_package(
+        name = "qt_filc_x86_64",
+        build_file = "//third_party/qt:filc_x86_64.BUILD",
+        nix_file = "//tools/workspace:filc_qt_x86_64.nix",
+        nix_file_deps = [
+            "//third_party/patches:alsa_filc.patch",
+            "//third_party/patches:qtbase_filc.patch",
+            "//third_party/patches:qtimageformats_filc.patch",
+            "//tools/workspace:filc.nix",
+            "//tools/workspace:filc_cc_wrapper.py",
+            "//tools/workspace:filc_sarcasm.luau",
+        ],
         repository = "@nixpkgs",
     )
 
@@ -870,36 +1005,6 @@ pkgs.buildEnv {
     python_repository(
         name = "python3",
         python_config = "@python3_config//:bin/python3-config",
-    )
-
-    # Under --config=local on Linux, binaries are compiled with the host's
-    # C/C++ toolchain, whose system glibc may be older than @nixpkgs's prebuilt
-    # .so libraries (Qt6, X11, ALSA). Point PT_INTERP and DT_RUNPATH at Nix's
-    # glibc + libstdc++ so local builds work across Ubuntu 22.04/24.04/26.04+.
-    nixpkgs_package(
-        name = "nix_glibc_rt",
-        nix_file_content = """
-let pkgs = import <nixpkgs> {}; in
-pkgs.runCommand "nix-glibc-rt" {} ''
-  mkdir -p $out
-  cat > $out/BUILD.bazel <<EOF
-load("@rules_cc//cc:defs.bzl", "cc_library")
-
-cc_library(
-    name = "nix_glibc_rt",
-    linkopts = select({
-        "@platforms//os:linux": [
-            "-Wl,--dynamic-linker=${pkgs.glibc.out}/lib/ld-linux-x86-64.so.2",
-            "-Wl,-rpath,${pkgs.glibc.out}/lib:${pkgs.stdenv.cc.cc.lib}/lib",
-        ],
-        "//conditions:default": [],
-    }),
-    visibility = ["//visibility:public"],
-)
-EOF
-''
-""",
-        repository = "@nixpkgs",
     )
 
 non_module_deps = module_extension(

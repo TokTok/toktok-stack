@@ -1,6 +1,18 @@
 load("@bazel_skylib//lib:selects.bzl", "selects")
 
 config_setting(
+    name = "android",
+    constraint_values = ["@platforms//os:android"],
+    visibility = ["//visibility:public"],
+)
+
+config_setting(
+    name = "ios",
+    constraint_values = ["@platforms//os:ios"],
+    visibility = ["//visibility:public"],
+)
+
+config_setting(
     name = "linux",
     constraint_values = ["@platforms//os:linux"],
     visibility = ["//visibility:public"],
@@ -33,6 +45,12 @@ config_setting(
 )
 
 config_setting(
+    name = "armv7",
+    constraint_values = ["@platforms//cpu:armv7"],
+    visibility = ["//visibility:public"],
+)
+
+config_setting(
     name = "arm64",
     constraint_values = ["@platforms//cpu:arm64"],
     visibility = ["//visibility:public"],
@@ -48,6 +66,34 @@ config_setting(
     name = "macos-arm64",
     constraint_values = [
         "@platforms//os:osx",
+        "@platforms//cpu:arm64",
+    ],
+    visibility = ["//visibility:public"],
+)
+
+config_setting(
+    name = "android-arm64",
+    constraint_values = [
+        "@platforms//os:android",
+        "@platforms//cpu:arm64",
+    ],
+    visibility = ["//visibility:public"],
+)
+
+config_setting(
+    name = "android-armv7",
+    constraint_values = [
+        "@platforms//os:android",
+        "@platforms//cpu:armv7",
+    ],
+    visibility = ["//visibility:public"],
+)
+
+# Matches iPhones and the simulator.
+config_setting(
+    name = "ios-arm64",
+    constraint_values = [
+        "@platforms//os:ios",
         "@platforms//cpu:arm64",
     ],
     visibility = ["//visibility:public"],
@@ -117,6 +163,26 @@ config_setting(
     visibility = ["//visibility:public"],
 )
 
+# Phones with a 64-bit ARM processor.
+platform(
+    name = "nix-android-arm64",
+    constraint_values = [
+        "@platforms//cpu:arm64",
+        "@platforms//os:android",
+    ],
+    visibility = ["//visibility:public"],
+)
+
+# Phones with a 32-bit ARM processor.
+platform(
+    name = "nix-android-armv7",
+    constraint_values = [
+        "@platforms//cpu:armv7",
+        "@platforms//os:android",
+    ],
+    visibility = ["//visibility:public"],
+)
+
 # --config=msan builds target code for this platform, so it gets the msan
 # toolchain (tools/workspace/nix_cc.bzl), while tools built for the host don't.
 constraint_setting(name = "sanitizer")
@@ -160,6 +226,62 @@ platform(
     name = "nix-ubsan",
     constraint_values = [":ubsan-toolchain"],
     parents = ["@rules_nixpkgs_core//platforms:host"],
+    visibility = ["//visibility:public"],
+)
+
+constraint_value(
+    name = "filc-toolchain",
+    constraint_setting = ":sanitizer",
+    visibility = ["//visibility:public"],
+)
+
+# --config=filc builds target code for this platform with Fil-C
+# (tools/workspace/filc.nix), while host tools keep the normal toolchain.
+platform(
+    name = "nix-filc",
+    constraint_values = [
+        "@rules_qt//:filc",
+        ":filc-toolchain",
+    ],
+    parents = ["@rules_nixpkgs_core//platforms:host"],
+    visibility = ["//visibility:public"],
+)
+
+# --config=filc-arm64 cross-compiles Linux aarch64 targets with Fil-C.
+platform(
+    name = "nix-filc-arm64",
+    constraint_values = [
+        "@platforms//cpu:arm64",
+        "@platforms//os:linux",
+        "@rules_qt//:filc",
+        ":filc-toolchain",
+    ],
+    visibility = ["//visibility:public"],
+)
+
+config_setting(
+    name = "filc",
+    constraint_values = [":filc-toolchain"],
+    visibility = ["//visibility:public"],
+)
+
+config_setting(
+    name = "linux-x86_64-filc",
+    constraint_values = [
+        "@platforms//os:linux",
+        "@platforms//cpu:x86_64",
+        ":filc-toolchain",
+    ],
+    visibility = ["//visibility:public"],
+)
+
+config_setting(
+    name = "linux-arm64-filc",
+    constraint_values = [
+        "@platforms//os:linux",
+        "@platforms//cpu:arm64",
+        ":filc-toolchain",
+    ],
     visibility = ["//visibility:public"],
 )
 

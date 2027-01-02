@@ -1,0 +1,22 @@
+--- a/pythonforandroid/build.py
++++ b/pythonforandroid/build.py
+@@ -925,9 +925,16 @@
+             )
+ 
+             shprint(sh.bash, '-c', (
+-                "venv/bin/pip " +
+-                "install -v --target '{0}' --no-deps -r requirements.txt"
+-            ).format(ctx.get_site_packages_dir(arch).replace("'", "'\"'\"'")),
++                "if grep -q android_ requirements.txt; then "
++                "venv/bin/pip install -v --target '{0}' --no-deps --only-binary=:all: "
++                "--platform=android_24_{1} --python-version=3.14 "
++                "-r <(grep android_ requirements.txt); fi && "
++                "if grep -qv android_ requirements.txt; then "
++                "venv/bin/pip install -v --target '{0}' --no-deps "
++                "-r <(grep -v android_ requirements.txt); fi"
++            ).format(
++                ctx.get_site_packages_dir(arch).replace("'", "'\"'\"'"),
++                arch.arch.replace("-", "_")),
+                     _env=copy.copy(env))
+ 
+         # Afterwards, run setup.py if present:

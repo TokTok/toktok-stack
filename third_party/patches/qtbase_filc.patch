@@ -1,0 +1,92 @@
+Fil-C compatibility fixes for Qt 6.12 on top of filnix's qt6-base-filc.patch:
+- Wrap QModelIndex::i (changed from quintptr to void *) in
+  Qt::totally_ordered_wrapper for consumers with QT_DISABLE_DEPRECATED_BEFORE >= 6.8.
+- Avoid getauxval(AT_EXECFN) int-to-pointer cast, sigaltstack, and POSIX thread
+  priority scheduling under Fil-C.
+- Avoid SSE2 inline assembly with a memory operand (+m csr) in convertDoubleTo()
+  so Fil-C falls back to Qt's portable C++ double-to-float conversion instead of
+  emitting a runtime inline-asm panic in QStringView::toFloat().
+- Reset sockAddrSize before getpeername() in QNativeSocketEnginePrivate::fetchConnectionParameters()
+  so a preceding getsockname() on a long AF_UNIX path cannot leave sockAddrSize > sizeof(sa).
+
+diff --git a/src/corelib/itemmodels/qabstractitemmodel.h b/src/corelib/itemmodels/qabstractitemmodel.h
+--- a/src/corelib/itemmodels/qabstractitemmodel.h
++++ b/src/corelib/itemmodels/qabstractitemmodel.h
+@@ -155,8 +155,8 @@ private:
+         if (auto val = Qt::compareThreeWay(lhs.r, rhs.r); !is_eq(val))
+             return val;
+         if (auto val = Qt::compareThreeWay(lhs.c, rhs.c); !is_eq(val))
+             return val;
+-        if (auto val = Qt::compareThreeWay(lhs.i, rhs.i); !is_eq(val))
++        if (auto val = Qt::compareThreeWay(Qt::totally_ordered_wrapper(lhs.i), Qt::totally_ordered_wrapper(rhs.i)); !is_eq(val))
+             return val;
+         if (auto val = Qt::compareThreeWay(lhs.m, rhs.m); !is_eq(val))
+             return val;
+diff --git a/src/corelib/kernel/qcoreapplication.cpp b/src/corelib/kernel/qcoreapplication.cpp
+--- a/src/corelib/kernel/qcoreapplication.cpp
++++ b/src/corelib/kernel/qcoreapplication.cpp
+@@ -2462,7 +2462,7 @@
+ #  elif defined(Q_OS_LINUX)
+     // this includes the Embedded Android builds
+ 
+-#    if QT_CONFIG(getauxval)
++#    if QT_CONFIG(getauxval) && !defined(__FILC__)
+     // AT_EXECFN has been provided since v2.6.27; use it if it is an absolute path
+     if (auto ptr = reinterpret_cast<const char *>(getauxval(AT_EXECFN)); ptr && *ptr == '/')
+         return QFile::decodeName(ptr);
+diff --git a/src/corelib/thread/qthread_unix.cpp b/src/corelib/thread/qthread_unix.cpp
+--- a/src/corelib/thread/qthread_unix.cpp
++++ b/src/corelib/thread/qthread_unix.cpp
+@@ -52,7 +52,7 @@
+ # define SCHED_IDLE    5
+ #endif
+ 
+-#if defined(Q_OS_DARWIN) || !defined(Q_OS_ANDROID) && !defined(Q_OS_OPENBSD) && defined(_POSIX_THREAD_PRIORITY_SCHEDULING) && (_POSIX_THREAD_PRIORITY_SCHEDULING-0 >= 0)
++#if defined(Q_OS_DARWIN) || !defined(Q_OS_ANDROID) && !defined(Q_OS_OPENBSD) && !defined(__FILC__) && defined(_POSIX_THREAD_PRIORITY_SCHEDULING) && (_POSIX_THREAD_PRIORITY_SCHEDULING-0 >= 0)
+ #define QT_HAS_THREAD_PRIORITY_SCHEDULING
+ #endif
+ 
+diff --git a/src/testlib/qtestcrashhandler_unix.cpp b/src/testlib/qtestcrashhandler_unix.cpp
+--- a/src/testlib/qtestcrashhandler_unix.cpp
++++ b/src/testlib/qtestcrashhandler_unix.cpp
+@@ -744,7 +744,7 @@
+ {
+     // tvOS/watchOS both define SA_ONSTACK (in sys/signal.h) but mark sigaltstack() as
+     // unavailable (__WATCHOS_PROHIBITED __TVOS_PROHIBITED in signal.h)
+-#  if defined(SA_ONSTACK) && !defined(Q_OS_TVOS) && !defined(Q_OS_WATCHOS)
++#  if defined(SA_ONSTACK) && !defined(Q_OS_TVOS) && !defined(Q_OS_WATCHOS) && !defined(__FILC__)
+     // Let the signal handlers use an alternate stack
+     // This is necessary if SIGSEGV is to catch a stack overflow
+     auto r = alternateStackSize();
+@@ -772,7 +772,7 @@
+ 
+ void FatalSignalHandler::freeAlternateStack()
+ {
+-#  if defined(SA_ONSTACK) && !defined(Q_OS_TVOS) && !defined(Q_OS_WATCHOS)
++#  if defined(SA_ONSTACK) && !defined(Q_OS_TVOS) && !defined(Q_OS_WATCHOS) && !defined(__FILC__)
+     if (alternateStackBase != MAP_FAILED) {
+         stack_t stack = {};
+         stack.ss_flags = SS_DISABLE;
+diff --git a/src/network/socket/qnativesocketengine_unix.cpp b/src/network/socket/qnativesocketengine_unix.cpp
+--- a/src/network/socket/qnativesocketengine_unix.cpp
++++ b/src/network/socket/qnativesocketengine_unix.cpp
+@@ -1289,6 +1289,7 @@
+ #endif
+ 
+     // Determine the remote address
++    sockAddrSize = sizeof(sa);
+     bool connected = ::getpeername(socketDescriptor, &sa.a, &sockAddrSize) == 0;
+     if (connected) {
+         qt_socket_getPortAndAddress(&sa, &peerPort, &peerAddress);
+diff --git a/src/corelib/global/qnumeric_p.h b/src/corelib/global/qnumeric_p.h
+--- a/src/corelib/global/qnumeric_p.h
++++ b/src/corelib/global/qnumeric_p.h
+@@ -302,7 +302,7 @@
+         return true;
+     }
+ 
+-#if defined(__SSE2__) && (defined(Q_CC_GNU) || __has_extension(gnu_asm))
++#if defined(__SSE2__) && (defined(Q_CC_GNU) || __has_extension(gnu_asm)) && !defined(__FILC__)
+     // The x86 CVTSD2SH instruction from SSE2 does what we want:
+     // - converts out-of-range doubles to ±infinity and sets #O
+     // - converts underflows to zero and sets #U

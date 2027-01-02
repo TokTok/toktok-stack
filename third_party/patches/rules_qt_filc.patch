@@ -1,0 +1,123 @@
+diff --git a/BUILD.bazel b/BUILD.bazel
+--- a/BUILD.bazel
++++ b/BUILD.bazel
+@@ -2,6 +2,14 @@ load("@rules_cc//cc:cc_library.bzl", "cc_library")
+ load("//extension/qt:qt_libraries.bzl", "QT_LIBRARIES")
+ load("//extension/qt_src:macros.bzl", "QT_FROM_SOURCE")
+ 
++constraint_setting(name = "runtime")
++
++constraint_value(
++    name = "filc",
++    constraint_setting = ":runtime",
++    visibility = ["//visibility:public"],
++)
++
+ config_setting(
+     name = "android_arm64",
+     constraint_values = [
+@@ -20,6 +28,26 @@ config_setting(
+     visibility = ["//visibility:public"],
+ )
+ 
++config_setting(
++    name = "linux_aarch64_filc",
++    constraint_values = [
++        "@platforms//os:linux",
++        "@platforms//cpu:aarch64",
++        ":filc",
++    ],
++    visibility = ["//visibility:public"],
++)
++
++config_setting(
++    name = "linux_x86_64_filc",
++    constraint_values = [
++        "@platforms//os:linux",
++        "@platforms//cpu:x86_64",
++        ":filc",
++    ],
++    visibility = ["//visibility:public"],
++)
++
+ config_setting(
+     name = "linux_aarch64",
+     constraint_values = [
+@@ -65,6 +93,8 @@
+         actual = "@qt_src_config//:qt_%s" % name if QT_FROM_SOURCE else select({
+             ":android_arm64": "@qt_android_arm64//:qt_%s_android" % name,
+             ":android_armv7": "@qt_android_armv7//:qt_%s_android" % name,
++            ":linux_aarch64_filc": "@qt_filc_arm64//:qt_%s_filc_arm64" % name,
++            ":linux_x86_64_filc": "@qt_filc_x86_64//:qt_%s_filc_x86_64" % name,
+             ":linux_aarch64": "@qt_linux_aarch64//:qt_%s_linux" % name,
+             ":linux_x86_64": "@qt_linux_x86_64//:qt_%s_linux" % name,
+             ":osx_arm64": "@qt_mac_aarch64//:qt_%s_mac" % name,
+@@ -82,6 +112,8 @@ cc_library(
+     deps = [] if QT_FROM_SOURCE else select({
+         ":android_arm64": ["@qt_android_arm64//:qt_hdrs"],
+         ":android_armv7": ["@qt_android_armv7//:qt_hdrs"],
++        ":linux_aarch64_filc": ["@qt_filc_arm64//:qt_hdrs"],
++        ":linux_x86_64_filc": ["@qt_filc_x86_64//:qt_hdrs"],
+         ":linux_aarch64": ["@qt_linux_aarch64//:qt_hdrs"],
+         ":linux_x86_64": ["@qt_linux_x86_64//:qt_hdrs"],
+         ":osx_arm64": ["@qt_mac_aarch64//:qt_hdrs"],
+diff --git a/MODULE.bazel b/MODULE.bazel
+--- a/MODULE.bazel
++++ b/MODULE.bazel
+@@ -10,7 +10,7 @@ bazel_dep(name = "rules_cc", version = "0.2.31")
+ # Creates the Qt repositories (with the newest supported Qt LTS release by default).
+ # The root module can select another Qt version via `qt.install(version = ...)`.
+ qt = use_extension("//extension:qt.bzl", "fetch")
+-use_repo(qt, "qt_android_arm64", "qt_android_armv7", "qt_linux_aarch64", "qt_linux_x86_64", "qt_mac_aarch64", "qt_mac_x86_64", "qt_windows_x86_64")
++use_repo(qt, "qt_android_arm64", "qt_android_armv7", "qt_filc_arm64", "qt_filc_x86_64", "qt_linux_aarch64", "qt_linux_x86_64", "qt_mac_aarch64", "qt_mac_x86_64", "qt_windows_x86_64")
+ 
+ # Building Qt from source (`qt.compile`, see extension/qt_src/build.bzl). Its toolchain is
+ # registered before the prebuilt ones, and only exists once a module calls `qt.compile`.
+diff --git a/extension/qt.bzl b/extension/qt.bzl
+--- a/extension/qt.bzl
++++ b/extension/qt.bzl
+@@ -20,6 +20,8 @@ build = _build
+ _REPOSITORIES = {
+     "qt_android_arm64": "linux_x86_64",
+     "qt_android_armv7": "linux_x86_64",
++    "qt_filc_arm64": "linux_x86_64",
++    "qt_filc_x86_64": "linux_x86_64",
+     "qt_linux_aarch64": "linux_aarch64",
+     "qt_linux_x86_64": "linux_x86_64",
+     "qt_mac_aarch64": "macos",  # Qt for macOS consists of universal binaries (arm64 and x86_64)
+diff --git a/qt.bzl b/qt.bzl
+--- a/qt.bzl
++++ b/qt.bzl
+@@ -352,6 +352,7 @@ def qt_cc_library(
+ # Labels are resolved relative to rules_qt - users only need `use_repo` for repositories they reference directly
+ _LINUX_AARCH64 = Label("//:linux_aarch64")
+ _LINUX_X86_64 = Label("//:linux_x86_64")
++_LINUX_X86_64_FILC = Label("//:linux_x86_64_filc")
+ _OSX_ARM64 = Label("//:osx_arm64")
+ _OSX_X86_64 = Label("//:osx_x86_64")
+ _WINDOWS = Label("@platforms//os:windows")
+@@ -361,6 +362,7 @@ def _plugin_data(repository, targets = ["qml", "plugins", "lib", "modules_files"
+ 
+ qt_plugin_data = select({
+     _LINUX_AARCH64: _plugin_data("@qt_linux_aarch64"),
++    _LINUX_X86_64_FILC: _plugin_data("@qt_filc_x86_64"),
+     _LINUX_X86_64: _plugin_data("@qt_linux_x86_64"),
+     _OSX_ARM64: _plugin_data("@qt_mac_aarch64"),
+     _OSX_X86_64: _plugin_data("@qt_mac_x86_64"),
+@@ -385,6 +387,8 @@ LINUX_AARCH64_ENV_DATA = update_dict({"QT_QPA_PLATFORM": "xcb"}, _env_data("@qt_
+ 
+ LINUX_X86_64_ENV_DATA = update_dict({"QT_QPA_PLATFORM": "xcb"}, _env_data("@qt_linux_x86_64"))
+ 
++LINUX_X86_64_FILC_ENV_DATA = update_dict({"QT_QPA_PLATFORM": "xcb"}, _env_data("@qt_filc_x86_64"))
++
+ # Deprecated - use LINUX_X86_64_ENV_DATA
+ LINUX_ENV_DATA = LINUX_X86_64_ENV_DATA
+ 
+@@ -397,6 +401,7 @@ WINDOWS_ENV_DATA = _env_data("@qt_windows_x86_64")
+ def _qt_env(env):
+     return select({
+         _LINUX_AARCH64: update_dict(LINUX_AARCH64_ENV_DATA, env),
++        _LINUX_X86_64_FILC: update_dict(LINUX_X86_64_FILC_ENV_DATA, env),
+         _LINUX_X86_64: update_dict(LINUX_X86_64_ENV_DATA, env),
+         _OSX_ARM64: update_dict(MAC_M1_ENV_DATA, env),
+         _OSX_X86_64: update_dict(MAC_X64_ENV_DATA, env),

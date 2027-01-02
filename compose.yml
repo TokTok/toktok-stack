@@ -48,11 +48,9 @@ services:
 
   asan:
     <<: *shared_params
-    command: tools/retry 3 bazel test
+    command: bazel test
       --remote_cache=grpc://bazel-cache:9092
       --config=asan
-      --build_tag_filters=-no-asan,-no-san,-haskell,-fuzz-test
-      --test_tag_filters=-no-asan,-no-san,-haskell,-fuzz-test
       //c-toxcore/...
       //cyclone/...
       //go-toxcore-c/...
@@ -60,11 +58,9 @@ services:
 
   msan:
     <<: *shared_params
-    command: tools/retry 3 bazel test
+    command: bazel test
       --remote_cache=grpc://bazel-cache:9092
       --config=msan
-      --build_tag_filters=-no-msan,-no-san,-haskell,-fuzz-test
-      --test_tag_filters=-no-msan,-no-san,-haskell,-fuzz-test
       --
       //c-toxcore/...
       //cyclone/...
@@ -74,11 +70,9 @@ services:
 
   ubsan:
     <<: *shared_params
-    command: tools/retry 3 bazel test
+    command: bazel test
       --remote_cache=grpc://bazel-cache:9092
       --config=ubsan
-      --build_tag_filters=-no-ubsan,-no-san,-haskell,-fuzz-test
-      --test_tag_filters=-no-ubsan,-no-san,-haskell,-fuzz-test
       //c-toxcore/...
       //cyclone/...
       //go-toxcore-c/...
@@ -89,8 +83,6 @@ services:
     command: bazel test
       --remote_cache=grpc://bazel-cache:9092
       --config=tsan
-      --build_tag_filters=-haskell,-fuzz-test
-      --test_tag_filters=-haskell,-fuzz-test
       //c-toxcore/...
 
   debug:
@@ -98,8 +90,8 @@ services:
     command: bazel test
       --remote_cache=grpc://bazel-cache:9092
       --config=debug
-      --build_tag_filters=-haskell,-macos
-      --test_tag_filters=-haskell,-macos
+      --build_tag_filters=-haskell,-macos,-windows
+      --test_tag_filters=-haskell,-macos,-windows
       //...
 
   release:

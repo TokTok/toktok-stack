@@ -1,7 +1,9 @@
+load("@bazel_skylib//rules:write_file.bzl", "write_file")
 load("@rules_cc//cc:defs.bzl", "cc_library")
+load("@toktok//tools/configure:defs.bzl", "autotools_host_args", "configure_headers")
 
-genrule(
-    name = "regen_config",
+configure_headers(
+    name = "config",
     srcs = glob([
         "**/*.am",
         "**/*.in",
@@ -13,31 +15,17 @@ genrule(
         "ChangeLog",
         "NEWS",
         "README",
-        "configure.ac",
         "libexif/exif-data.h",
     ],
-    outs = ["config.h"],
-    cmd = """
-        BASE=`pwd`
-        export PATH="$$PATH:$$BASE/$$(dirname $(execpath @autoconf//:autoconf))"
-        export PATH="$$PATH:$$BASE/$$(dirname $(execpath @automake//:aclocal))"
-        export PATH="$$PATH:$$BASE/$$(dirname $(execpath @diffutils//:cmp))"
-        export PATH="$$PATH:$$BASE/$$(dirname $(execpath @gettext//:bin/autopoint))"
-        export PATH="$$PATH:$$BASE/$$(dirname $(execpath @libtool//:libtoolize))"
-        export PATH="$$PATH:$$BASE/$$(dirname $(execpath @m4))"
-        export PATH="$$PATH:$$BASE/$$(dirname $(execpath @xz//:bin/xz))"
-        SRCDIR="$$(dirname $(execpath configure.ac))"
-        autoreconf -fi -I "$$PWD/$$(dirname $(execpath @libtool//:libtool.m4))" "$$SRCDIR"
-
-        cd "$$SRCDIR"
-        ./configure CC="$(CC)" AR="$(AR)" MAKE="$$BASE/$(execpath @gnumake)" || (cat config.log && false)
-        DIR=`pwd`
-        cd -
-        for i in $(OUTS); do
-          cp $$DIR/`echo $$i | sed -e 's|$(GENDIR)/external/libexif/||'` $$i
-        done
-    """,
-    toolchains = ["@rules_cc//cc:current_cc_toolchain"],
+    outs = {"config.h": "config.h"},
+    aclocal_m4 = ["@libtool//:libtool.m4"],
+    args = [
+        "--disable-docs",
+        "--disable-nls",
+    ] + autotools_host_args(),
+    autoreconf = True,
+    configure = "configure.ac",
+    output_prefix = "config",
     tools = [
         "@autoconf",
         "@autoconf//:autoreconf",
@@ -45,18 +33,16 @@ genrule(
         "@automake//:aclocal",
         "@diffutils//:cmp",
         "@gettext//:bin/autopoint",
-        "@gnumake",
-        "@libtool//:libtool.m4",
         "@libtool//:libtoolize",
         "@m4",
         "@xz//:bin/xz",
     ],
 )
 
-genrule(
+write_file(
     name = "_stdint_h",
-    outs = ["libexif/_stdint.h"],
-    cmd = "echo '#include <stdint.h>' > $@",
+    out = "libexif/_stdint.h",
+    content = ["#include <stdint.h>"],
 )
 
 cc_library(
@@ -75,13 +61,8 @@ cc_library(
         "-D_POSIX_C_SOURCE",  # localtime_r
         "-DLOCALEDIR='\"lib\"'",
         "-DGETTEXT_PACKAGE='\"libexif\"'",
-        "-Ithird_party/libexif",
-        "-I$(GENDIR)/third_party/libexif/platform",
     ],
     includes = ["."],
     visibility = ["//visibility:public"],
-    deps = [
-        #"@gettext",
-        "@toktok//third_party/libexif:config",
-    ],
+    deps = [":config"],
 )

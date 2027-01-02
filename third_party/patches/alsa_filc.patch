@@ -1,0 +1,19 @@
+Use alsa-lib's portable C dmix implementation under Fil-C instead of the x86/x86_64
+inline-assembly mixing loops, which take pointer operands that Fil-C compiles into
+runtime safety panics.
+
+diff --git a/src/pcm/pcm_dmix.c b/src/pcm/pcm_dmix.c
+--- a/src/pcm/pcm_dmix.c
++++ b/src/pcm/pcm_dmix.c
+@@ -141,9 +141,9 @@
+  */
+ 
+ #include "pcm_dmix_generic.c"
+-#if defined(__i386__)
++#if defined(__i386__) && !defined(__FILC__)
+ #include "pcm_dmix_i386.c"
+-#elif defined(__x86_64__)
++#elif defined(__x86_64__) && !defined(__FILC__)
+ #include "pcm_dmix_x86_64.c"
+ #else
+ #ifndef DOC_HIDDEN

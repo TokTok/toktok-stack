@@ -1,0 +1,17 @@
+--- a/toolchain/defs.bzl
++++ b/toolchain/defs.bzl
+@@ -274,6 +274,14 @@
+         sha256 = repository_ctx.attr.host_platform_sha256[exec_platform],
+     )
+ 
++    # Bazel's Windows java_launcher.cc passes std::wstring to std::(w)ofstream,
++    # an MSVC STL extension that LLVM libc++ does not provide.
++    fstream = repository_ctx.read("lib/libcxx/include/fstream")
++    old = "_LIBCPP_HIDE_FROM_ABI explicit basic_ofstream(const wchar_t* __s, ios_base::openmode __mode = ios_base::out);"
++    new = old + "\n  _LIBCPP_HIDE_FROM_ABI explicit basic_ofstream(const wstring& __s, ios_base::openmode __mode = ios_base::out) : basic_ofstream(__s.c_str(), __mode) {}"
++    if old in fstream:
++        repository_ctx.file("lib/libcxx/include/fstream", fstream.replace(old, new, 1), executable = False)
++
+     for target_config in target_structs():
+         tool_path = zig_tool_path(exec_os).format(
+             zig_tool = "c++",

@@ -1,8 +1,45 @@
 load("@rules_rust//rust:defs.bzl", "rust_binary")
 
+exports_files([
+    "android_arm64.BUILD",
+    "windows_x86_64.BUILD",
+    "windows_x86_64_gnu.BUILD",
+])
+
 rust_binary(
     name = "hello_world",
     srcs = ["main.rs"],
     edition = "2024",
     tags = ["no-cross"],
+)
+
+# These are here and not in the Nix packages because Bazel reads all registered
+# toolchains. It would have to build the packages on every machine, even to find
+# out that it doesn't need them.
+toolchain(
+    name = "android_arm64_toolchain",
+    exec_compatible_with = [
+        "@platforms//cpu:x86_64",
+        "@platforms//os:linux",
+    ],
+    target_compatible_with = [
+        "@platforms//cpu:arm64",
+        "@platforms//os:android",
+    ],
+    toolchain = "@nixpkgs_rust_android_arm64//:rust_impl",
+    toolchain_type = "@rules_rust//rust:toolchain",
+)
+
+toolchain(
+    name = "windows_x86_64_toolchain",
+    exec_compatible_with = [
+        "@platforms//cpu:x86_64",
+        "@platforms//os:linux",
+    ],
+    target_compatible_with = [
+        "@platforms//cpu:x86_64",
+        "@platforms//os:windows",
+    ],
+    toolchain = "@nixpkgs_rust_windows_x86_64//:rust_impl",
+    toolchain_type = "@rules_rust//rust:toolchain",
 )

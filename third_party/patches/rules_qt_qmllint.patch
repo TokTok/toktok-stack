@@ -1,0 +1,120 @@
+diff --git a/BUILD.bazel b/BUILD.bazel
+--- a/BUILD.bazel
++++ b/BUILD.bazel
+@@ -94,5 +94,29 @@
+ cc_library(
+     name = "qt",
+     visibility = ["//visibility:public"],
+     deps = ["@qt_src_config//:qt"] if QT_FROM_SOURCE else all_qt_libs + [":qt_hdrs"],
+ )
++
++alias(
++    name = "qmllint",
++    actual = select({
++        ":linux_aarch64": "@qt_linux_aarch64//:qmllint",
++        ":linux_x86_64": "@qt_linux_x86_64//:qmllint",
++        ":osx_arm64": "@qt_mac_aarch64//:qmllint",
++        ":osx_x86_64": "@qt_mac_x86_64//:qmllint",
++        "@platforms//os:windows": "@qt_windows_x86_64//:qmllint",
++    }),
++    visibility = ["//visibility:public"],
++)
++
++alias(
++    name = "qml",
++    actual = select({
++        ":linux_aarch64": "@qt_linux_aarch64//:qml",
++        ":linux_x86_64": "@qt_linux_x86_64//:qml",
++        ":osx_arm64": "@qt_mac_aarch64//:qml",
++        ":osx_x86_64": "@qt_mac_x86_64//:qml",
++        "@platforms//os:windows": "@qt_windows_x86_64//:qml",
++    }),
++    visibility = ["//visibility:public"],
++)
+diff --git a/extension/qt/linux.BUILD b/extension/qt/linux.BUILD
+--- a/extension/qt/linux.BUILD
++++ b/extension/qt/linux.BUILD
+@@ -88,6 +88,15 @@ filegroup(
+     visibility = ["//visibility:public"],
+ )
+ 
++filegroup(
++    name = "qmllint",
++    srcs = glob(
++        ["bin/qmllint"],
++        allow_empty = True,
++    ),
++    visibility = ["//visibility:public"],
++)
++
+ filegroup(
+     name = "plugin_files",
+     srcs = glob(["plugins/**/*"]),
+diff --git a/extension/qt/macos.BUILD b/extension/qt/macos.BUILD
+--- a/extension/qt/macos.BUILD
++++ b/extension/qt/macos.BUILD
+@@ -146,6 +146,15 @@ filegroup(
+     visibility = ["//visibility:public"],
+ )
+ 
++filegroup(
++    name = "qmllint",
++    srcs = glob(
++        ["bin/qmllint"],
++        allow_empty = True,
++    ),
++    visibility = ["//visibility:public"],
++)
++
+ filegroup(
+     name = "plugin_files",
+     srcs = glob(
+diff --git a/extension/qt/qt_libraries.bzl b/extension/qt/qt_libraries.bzl
+--- a/extension/qt/qt_libraries.bzl
++++ b/extension/qt/qt_libraries.bzl
+@@ -76,6 +76,7 @@ QT_LIBRARIES = [
+     ("qml_scxml", "QtScxmlQml", "Qt6ScxmlQml", [":qt_scxml", ":qt_qml", ":qt_core"]),
+     ("qml_state_machine", "QtStateMachineQml", "Qt6StateMachineQml", [":qt_state_machine", ":qt_qml", ":qt_core"]),
+     ("qml_meta", "QtQmlMeta", "Qt6QmlMeta", [":qt_qml", ":qt_core"]),
++    ("qml_compiler", "QtQmlCompiler", "Qt6QmlCompiler", [":qt_qml", ":qt_core"]),
+     #("qml_meta", "QtQmlMeta", "Qt6QmlMeta", [":qt_qml"]),
+     ## qt quick
+     ("quick", "QtQuick", "Qt6Quick", [":qt_gui", ":qt_qml"]),
+diff --git a/extension/qt/windows.BUILD b/extension/qt/windows.BUILD
+--- a/extension/qt/windows.BUILD
++++ b/extension/qt/windows.BUILD
+@@ -164,6 +164,15 @@ filegroup(
+     visibility = ["//visibility:public"],
+ )
+ 
++filegroup(
++    name = "qmllint",
++    srcs = glob(
++        ["bin/qmllint.exe"],
++        allow_empty = True,
++    ),
++    visibility = ["//visibility:public"],
++)
++
+ filegroup(
+     name = "plugin_files",
+     srcs = glob(["plugins/**/*"]),
+diff --git a/qt.bzl b/qt.bzl
+--- a/qt.bzl
++++ b/qt.bzl
+@@ -584,6 +584,7 @@ def _qt_qml_module_impl(ctx):
+     qmldir = ctx.actions.declare_file(name + "_qmldir/qmldir")
+     ctx.actions.write(qmldir, "".join(
+         ["module %s\n" % uri, "typeinfo %s\n" % qmltypes.basename, "prefer :%s/\n" % prefix] +
++        ["depends %s\n" % dep for dep in ctx.attr.imports] +
+         ["%s %s %s\n" % (qml.basename[:-len(".qml")], version, qml.basename) for qml in ctx.files.srcs],
+     ))
+     qrc = ctx.actions.declare_file(name + ".qrc")
+@@ -649,6 +650,7 @@ qt_qml_module = rule(
+         "deps": attr.label_list(doc = "Dependencies of the library - their include paths, defines and headers are passed to moc."),
+         "foreign_hdrs": attr.label_list(allow_files = [".h"], doc = "Headers of other libraries' types that QML_FOREIGN names."),
+         "hdrs": attr.label_list(allow_files = [".h"], doc = "Headers of the module's C++ types (QML_ELEMENT and the like)."),
++        "imports": attr.string_list(default = [], doc = "QML modules this module depends on (written as `depends` entries in qmldir for qmllint)."),
+         "major_version": attr.int(default = 1, doc = "Major version of the module."),
+         "minor_version": attr.int(default = 0, doc = "Minor version of the module."),
+         "mocopts": attr.string_list(doc = "Further arguments to moc, e.g. include paths of the library's `copts`."),

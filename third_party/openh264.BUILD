@@ -44,7 +44,10 @@ cc_library(
         "-fno-sanitize=undefined",
     ] + ["-I%s/%s" % (REPO_ROOT, d) for d in INCLUDES],
     include_prefix = "wels",
-    linkopts = ["-lpthread"],
+    linkopts = [
+        "-lm",
+        "-lpthread",
+    ],
     strip_include_prefix = "codec/api/wels",
     visibility = ["//visibility:public"],
 )

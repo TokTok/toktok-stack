@@ -1,5 +1,6 @@
 load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library")
 load("@rules_python//python:defs.bzl", "py_binary")
+load("//third_party/python:build_defs.bzl", "mypy_test")
 
 py_binary(
     name = "run_flakynet",
@@ -7,6 +8,14 @@ py_binary(
     data = [":flakynet.so"],
     tags = ["no-windows"],
     visibility = ["//visibility:public"],
+)
+
+mypy_test(
+    name = "mypy_test",
+    srcs = [
+        "malloc_debug.py",
+        "run_flakynet.py",
+    ],
 )
 
 cc_binary(

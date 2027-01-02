@@ -1,0 +1,14 @@
+diff --git a/explorer/BUILD.bazel b/explorer/BUILD.bazel
+--- a/explorer/BUILD.bazel
++++ b/explorer/BUILD.bazel
+@@ -1,5 +1,10 @@
+ load("@io_bazel_rules_go//go:def.bzl", "go_library")
+ 
++exports_files([
++    "explorer_android.java",
++    "file_android.java",
++])
++
+ go_library(
+     name = "explorer",
+     srcs = [

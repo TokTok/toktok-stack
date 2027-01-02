@@ -49,8 +49,11 @@ KINDS: Dict[str, List[Pattern]] = {
         (re.compile(r"android\.ndk = (\d+)\b"), ndk_major),
     ],
     "GHC": [
-        (re.compile(r"haskell\.(?:packages|compiler)\.ghc(\d)(\d+)\b"),
-         ghc_version),
+        (
+            re.compile(
+                r"haskell\.(?:packages|compiler)\.ghc(\d)(1\d|[02468])\d*\b"),
+            ghc_version,
+        ),
         (
             re.compile(
                 r'haskell_register_ghc_nixpkgs\([^)]*version = "(\d+)\.(\d+)\.'
@@ -98,6 +101,8 @@ def agree(versions: Dict[str, Set[str]]) -> bool:
     if len(full) > 1:
         return False
     majors = {v[:-1] for v in versions if v.endswith(".*")}
+    if len(majors) > 1:
+        return False
     return all(f.startswith(m) for f in full for m in majors)
 
 

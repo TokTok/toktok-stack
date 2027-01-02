@@ -63,10 +63,29 @@ tmp="${TEST_TMPDIR:-$(mktemp -d)}"
 export WINEPREFIX="$tmp/wine"
 # Wine crashes without a home directory, and build actions don't have one.
 export HOME="${HOME:-$tmp}"
-mkdir "$WINEPREFIX"
+mkdir -p "$WINEPREFIX/dosdevices"
 cp -as "$base/drive_c" "$WINEPREFIX/"
+chmod u+w "$WINEPREFIX/drive_c"
+mkdir -p "$WINEPREFIX/drive_c/users/wine/AppData/Local/Temp"
 cp "$base"/*.reg "$base/.update-timestamp" "$WINEPREFIX/"
 chmod u+w "$WINEPREFIX"/*.reg "$WINEPREFIX/.update-timestamp"
+ln -s ../drive_c "$WINEPREFIX/dosdevices/c:"
+# Map the parent of $PWD to W: so long Bazel sandbox paths stay under Windows'
+# 260-char MAX_PATH (e.g. W:\_main\...) while sibling runfiles stay reachable.
+if [ "$PWD" = "/" ]; then
+  ln -s / "$WINEPREFIX/dosdevices/w:"
+else
+  ln -s "$(dirname "$PWD")" "$WINEPREFIX/dosdevices/w:"
+fi
+ln -s / "$WINEPREFIX/dosdevices/z:"
+
+# Windows looks for a path without a drive on the current one, which is W:. Name
+# the drive in the paths that Bazel gives to tests.
+for name in "${!TEST_@}" "${!RUNFILES_@}" "${!XML_OUTPUT_@}"; do
+  if [[ "${!name}" == /* ]]; then
+    export "$name=Z:${!name}"
+  fi
+done
 
 # The programs don't need Mono or Gecko, so wine doesn't install them.
 export WINEDEBUG="${WINEDEBUG:--all}"

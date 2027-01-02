@@ -1,0 +1,70 @@
+--- a/src/runtime/object.cpp
++++ b/src/runtime/object.cpp
+@@ -278,6 +278,14 @@
+     }
+ }
+ 
++#ifdef __FILC__
++// Fil-C only lets us use a pointer that was never an integer. We add the upper bytes of the header
++// to the pointer and subtract them again.
++static inline lean_object * get_next(lean_object * o) {
++    char * packed = *(char**)o;
++    return (lean_object*)(packed - ((size_t)packed & ((size_t)0xffff << 48)));
++}
++#else
+ static inline lean_object * get_next(lean_object * o) {
+     if (sizeof(void*) == 8) {
+         size_t header = ((size_t*)o)[0];
+@@ -289,6 +297,7 @@
+         return ((lean_object**)o)[0];
+     }
+ }
++#endif
+ 
+ // See the docstring on `lean_object*` for details about pointer packing.
+ #if defined(__has_feature)
+@@ -308,6 +317,13 @@
+     "the pointer packing in `set_next` truncates the top byte used by these features.\n"
+     "See https://github.com/leanprover/lean4/issues/13113.");
+ 
++#ifdef __FILC__
++static inline void set_next(lean_object * o, lean_object * n) {
++    uint16_t hi;
++    memcpy(&hi, (char*)o + 6, 2);
++    *(char**)o = (char*)n + ((size_t)hi << 48);
++}
++#else
+ static inline void set_next(lean_object * o, lean_object * n) {
+     if (sizeof(void*) == 8) {
+         uint16_t hi;
+@@ -319,6 +335,7 @@
+         ((lean_object**)o)[0] = n;
+     }
+ }
++#endif
+ 
+ static inline void push_back(lean_object * & todo, lean_object * v) {
+     set_next(v, todo);
+--- a/src/runtime/stack_overflow.cpp
++++ b/src/runtime/stack_overflow.cpp
+@@ -44,6 +44,11 @@
+ }
+ 
+ stack_guard::~stack_guard() {}
++#elif defined(__FILC__)
++// Fil-C has no alternate signal stacks, so we can't handle a stack overflow.
++stack_guard::stack_guard() {}
++
++stack_guard::~stack_guard() {}
+ #else
+ // Install a segfault signal handler and abort with custom message if address is within stack guard.
+ // https://github.com/rust-lang/rust/blob/master/library/std/src/sys/pal/unix/stack_overflow.rs
+@@ -102,7 +107,7 @@
+     g_stack_guard = new stack_guard();
+ #ifdef LEAN_WINDOWS
+     AddVectoredExceptionHandler(0, stack_overflow_handler);
+-#else
++#elif !defined(__FILC__)
+     for (auto signum : {SIGSEGV, SIGBUS}) {
+         struct sigaction action;
+         memset(&action, 0, sizeof(struct sigaction));

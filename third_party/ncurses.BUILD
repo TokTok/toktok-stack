@@ -1,4 +1,8 @@
+load("@bazel_skylib//rules:write_file.bzl", "write_file")
 load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library")
+load("@toktok//tools/configure:defs.bzl", "autotools_host_args", "configure_headers")
+
+exports_files(["ncurses/tinfo/MKfallback.sh"])
 
 REPO_ROOT = package_relative_label(":BUILD.bazel").workspace_root
 
@@ -17,9 +21,10 @@ GENFILES = [
     "ncurses/lib_keyname.c",
 ]
 
-genrule(
-    name = "regen_config",
+configure_headers(
+    name = "genfiles",
     srcs = glob([
+        "*.awk",
         "c++/**/*",
         "include/**/*",
         "man/**/*",
@@ -27,55 +32,35 @@ genrule(
         "ncurses/**/*",
         "progs/**/*",
         "test/**/*",
-        "*.awk",
     ]) + [
         "Makefile.in",
         "VERSION",
         "config.guess",
         "config.sub",
-        "configure",
         "dist.mk",
         "install-sh",
     ],
-    outs = ["out/" + f for f in GENFILES] + ["out/configure.log"],
-    cmd = """
-        PATH=$$PATH:`pwd`/`dirname $(execpath @diffutils//:cmp)`
-        MAKE=`pwd`/$(execpath @gnumake)
-        cd `dirname $(execpath configure)`
-        ./configure CC=$(CC) MAKE=$$MAKE \
-            --datadir=/lib \
-            --enable-widec \
-            --without-cxx-binding \
-            --without-ada \
-            --without-manpages \
-            --without-progs \
-            --without-tack \
-            --without-tests \
-            > configure.log
-        $$MAKE -C include sources >> configure.log
-        $$MAKE -C ncurses sources >> configure.log
-        DIR=`pwd`
-        cd -
-        for i in $(OUTS); do
-          cp $$DIR/`echo $$i | sed -e "s|$(GENDIR)/""" + REPO_ROOT + """/out/||"` $$i
-        done
-    """,
-    toolchains = ["@rules_cc//cc:current_cc_toolchain"],
-    tools = [
-        "@diffutils//:cmp",
-        "@gnumake",
+    outs = {f: f for f in GENFILES},
+    args = [
+        "--datadir=/lib",
+        "--enable-widec",
+        "--with-build-cc=build-cc",
+        "--without-ada",
+        "--without-cxx-binding",
+        "--without-manpages",
+        "--without-progs",
+        "--without-tack",
+        "--without-tests",
+    ] + autotools_host_args(),
+    configure = "configure",
+    export_outs = GENFILES,
+    make_targets = [
+        "-C include sources",
+        "-C ncurses sources",
     ],
-)
-
-genrule(
-    name = "genfiles",
-    srcs = ["@toktok//third_party/ncurses:src/" + f for f in GENFILES],
-    outs = GENFILES,
-    cmd = """
-        for i in $(OUTS); do
-          cp `echo $$i | sed -e "s|$(GENDIR)/""" + REPO_ROOT + """/|third_party/ncurses/src/|"` $$i
-        done
-    """,
+    tool_names = {
+        "cmp": "@diffutils//:cmp",
+    },
 )
 
 filegroup(
@@ -128,23 +113,21 @@ genrule(
 )
 
 genrule(
-    name = "parameterized_h",
+    name = "parametrized_h",
     srcs = [
         ":caplist",
         "include/MKparametrized.sh",
     ],
-    outs = ["include/parameterized.h"],
+    outs = ["include/parametrized.h"],
     cmd = """
         $(execpath include/MKparametrized.sh) $(execpaths :caplist) > $@
     """,
 )
 
-genrule(
+write_file(
     name = "ncurses_h",
-    outs = ["include/ncurses.h"],
-    cmd = """
-        echo '#include <curses.h>' > $@
-    """,
+    out = "include/ncurses.h",
+    content = ["#include <curses.h>"],
 )
 
 genrule(
@@ -203,6 +186,7 @@ cc_binary(
         "-I$(GENDIR)/" + REPO_ROOT + "/include",
         "-I" + REPO_ROOT + "/ncurses",
         "-D_XOPEN_SOURCE=600",
+        "-Wno-macro-redefined",
     ],
     deps = [":ncurses_internal"],
 )
@@ -238,24 +222,64 @@ genrule(
     tools = [":make_hash"],
 )
 
+NCURSES_PUBLIC_HDRS = [
+    "include/curses.h",
+    "include/ncurses.h",
+    "include/ncurses_dll.h",
+    "include/termcap.h",
+    "include/unctrl.h",
+]
+
+NCURSES_INTERNAL_HDRS = [
+    "include/hashed_db.h",
+    "include/hashsize.h",
+    "include/nc_access.h",
+    "include/nc_alloc.h",
+    "include/nc_panel.h",
+    "include/nc_string.h",
+    "include/nc_termios.h",
+    "include/nc_tparm.h",
+    "include/ncurses_cfg.h",
+    "include/ncurses_def.h",
+    "include/parametrized.h",
+    "include/term.h",
+    "include/term_entry.h",
+    "include/tic.h",
+    "ncurses/SigAction.h",
+    "ncurses/build.priv.h",
+    "ncurses/curses.priv.h",
+    "ncurses/fifo_defs.h",
+    "ncurses/init_keytry.h",
+    "ncurses/new_pair.h",
+    "ncurses/term.priv.h",
+]
+
+NCURSES_COPTS = [
+    "-I" + REPO_ROOT + "/include",
+    "-I$(GENDIR)/" + REPO_ROOT + "/include",
+    "-I" + REPO_ROOT + "/ncurses",
+    "-I$(GENDIR)/" + REPO_ROOT + "/ncurses",
+    "-D_XOPEN_SOURCE=600",
+    "-DBUILDING_NCURSES",
+    "-DNCURSES_STATIC",
+    "-Wno-deprecated-declarations",
+    "-Wno-macro-redefined",
+    "-Wno-unused",
+]
+
 cc_library(
-    name = "ncurses",
-    srcs = [
-        "include/hashed_db.h",
-        "include/hashsize.h",
-        "include/nc_access.h",
-        "include/nc_alloc.h",
-        "include/nc_panel.h",
-        "include/nc_string.h",
-        "include/nc_termios.h",
-        "include/nc_tparm.h",
-        "include/ncurses_cfg.h",
-        "include/ncurses_def.h",
-        "include/parameterized.h",
-        "include/term.h",
-        "include/term_entry.h",
-        "include/tic.h",
-        "ncurses/SigAction.h",
+    name = "fallback_hdrs",
+    hdrs = NCURSES_PUBLIC_HDRS + NCURSES_INTERNAL_HDRS,
+    includes = [
+        "include",
+        "ncurses",
+    ],
+    visibility = ["//visibility:public"],
+)
+
+cc_library(
+    name = "ncurses_core",
+    srcs = NCURSES_INTERNAL_HDRS + [
         "ncurses/base/define_key.c",
         "ncurses/base/key_defined.c",
         "ncurses/base/keybound.c",
@@ -340,20 +364,13 @@ cc_library(
         "ncurses/base/version.c",
         "ncurses/base/vsscanf.c",
         "ncurses/base/wresize.c",
-        "ncurses/build.priv.h",
         "ncurses/codes.c",
         "ncurses/comp_captab.c",
         "ncurses/comp_userdefs.c",
-        "ncurses/curses.priv.h",
         "ncurses/expanded.c",
-        "ncurses/fallback.c",
-        "ncurses/fifo_defs.h",
-        "ncurses/init_keytry.h",
         "ncurses/lib_gen.c",
         "ncurses/lib_keyname.c",
         "ncurses/names.c",
-        "ncurses/new_pair.h",
-        "ncurses/term.priv.h",
         "ncurses/tinfo/access.c",
         "ncurses/tinfo/add_tries.c",
         "ncurses/tinfo/alloc_ttype.c",
@@ -425,24 +442,128 @@ cc_library(
         "ncurses/widechar/lib_wacs.c",
         "ncurses/widechar/lib_wunctrl.c",
     ],
-    hdrs = [
-        "include/curses.h",
-        "include/ncurses.h",
-        "include/ncurses_dll.h",
-        "include/termcap.h",
-        "include/unctrl.h",
-    ],
-    copts = [
-        "-I" + REPO_ROOT + "/include",
-        "-I$(GENDIR)/" + REPO_ROOT + "/include",
-        "-I" + REPO_ROOT + "/ncurses",
-        "-I$(GENDIR)/" + REPO_ROOT + "/ncurses",
-        "-D_XOPEN_SOURCE=600",
-        "-DBUILDING_NCURSES",
-        "-DNCURSES_STATIC",
-        "-Wno-unused",
-    ],
+    hdrs = NCURSES_PUBLIC_HDRS,
+    copts = NCURSES_COPTS,
     strip_include_prefix = "include",
     visibility = ["//visibility:public"],
     deps = [":ncurses_internal"],
+)
+
+cc_library(
+    name = "fallback_empty",
+    srcs = NCURSES_INTERNAL_HDRS + ["ncurses/fallback.c"],
+    copts = NCURSES_COPTS,
+    deps = [":ncurses_core"],
+    alwayslink = True,
+)
+
+cc_library(
+    name = "ncurses",
+    hdrs = NCURSES_PUBLIC_HDRS,
+    strip_include_prefix = "include",
+    visibility = ["//visibility:public"],
+    deps = [
+        ":fallback_empty",
+        ":ncurses_core",
+    ],
+)
+
+genrule(
+    name = "termsort_h",
+    srcs = [
+        "include/Caps",
+        "progs/MKtermsort.sh",
+    ],
+    outs = ["progs/termsort.h"],
+    cmd = "$$BASH $(execpath progs/MKtermsort.sh) awk $(execpath include/Caps) > $@",
+)
+
+write_file(
+    name = "transform_h",
+    out = "progs/transform.h",
+    content = [
+        "#ifndef __TRANSFORM_H",
+        "#define __TRANSFORM_H 1",
+        "#include <progs.priv.h>",
+        "extern bool same_program(const char *, const char *);",
+        '#define PROG_CAPTOINFO "captoinfo"',
+        '#define PROG_INFOTOCAP "infotocap"',
+        '#define PROG_CLEAR     "clear"',
+        '#define PROG_RESET     "reset"',
+        '#define PROG_INIT      "init"',
+        "#endif /* __TRANSFORM_H */",
+    ],
+)
+
+PROGS_COPTS = NCURSES_COPTS + [
+    "-I" + REPO_ROOT + "/progs",
+    "-I$(GENDIR)/" + REPO_ROOT + "/progs",
+]
+
+cc_library(
+    name = "ticlib",
+    srcs = NCURSES_INTERNAL_HDRS + [
+        "ncurses/tinfo/alloc_entry.c",
+        "ncurses/tinfo/captoinfo.c",
+        "ncurses/tinfo/comp_expand.c",
+        "ncurses/tinfo/comp_parse.c",
+        "ncurses/tinfo/comp_scan.c",
+        "ncurses/tinfo/parse_entry.c",
+        "ncurses/tinfo/write_entry.c",
+    ],
+    copts = NCURSES_COPTS,
+    deps = [
+        ":ncurses",
+        ":ncurses_internal",
+    ],
+)
+
+cc_library(
+    name = "dump_entry",
+    srcs = NCURSES_INTERNAL_HDRS + [
+        "progs/dump_entry.c",
+        "progs/dump_entry.h",
+        "progs/progs.priv.h",
+        "progs/termsort.h",
+    ],
+    hdrs = [
+        "progs/dump_entry.h",
+        "progs/progs.priv.h",
+    ],
+    copts = PROGS_COPTS,
+    deps = [
+        ":ncurses",
+        ":ncurses_internal",
+        ":ticlib",
+    ],
+)
+
+cc_binary(
+    name = "tic",
+    srcs = NCURSES_INTERNAL_HDRS + [
+        "progs/tic.c",
+        "progs/tparm_type.c",
+        "progs/tparm_type.h",
+        "progs/transform.c",
+        "progs/transform.h",
+    ],
+    copts = PROGS_COPTS,
+    visibility = ["//visibility:public"],
+    deps = [
+        ":dump_entry",
+        ":ncurses",
+        ":ticlib",
+    ],
+)
+
+cc_binary(
+    name = "infocmp",
+    srcs = NCURSES_INTERNAL_HDRS + ["progs/infocmp.c"],
+    copts = PROGS_COPTS,
+    visibility = ["//visibility:public"],
+    deps = [
+        ":dump_entry",
+        ":ncurses",
+        ":ticlib",
+    ],
 )

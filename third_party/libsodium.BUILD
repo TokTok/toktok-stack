@@ -1,99 +1,67 @@
+load("@bazel_skylib//rules:copy_file.bzl", "copy_file")
 load("@rules_cc//cc:defs.bzl", "cc_library")
+load("@toktok//tools/configure:defs.bzl", "autotools_host_args", "configure_headers", "makefile_defs_header")
 
-_REGEN_SRCS = glob([
-    "m4/*",
-    "**/*.am",
-]) + [
-    "configure.ac",
-    "libsodium.pc.in",
-    "libsodium-uninstalled.pc.in",
-    "src/libsodium/include/sodium/version.h.in",
-    "src/libsodium/sodium/version.c",
-]
-
-_REGEN_TOOLS = [
-    "@autoconf",
-    "@autoconf//:autoreconf",
-    "@automake",
-    "@automake//:aclocal",
-    "@diffutils//:cmp",
-    "@gnumake",
-    "@libtool//:libtool.m4",
-    "@libtool//:libtoolize",
-    "@m4",
-]
-
-# Get autotools on PATH and run autoreconf. Each genrule then calls ./configure
-# with its own flags and extracts the DEFS into a header.
-_REGEN_SETUP = """
-    export PATH="$$PATH:$$PWD/$$(dirname $(execpath @autoconf//:autoconf))"
-    export PATH="$$PATH:$$PWD/$$(dirname $(execpath @automake//:aclocal))"
-    export PATH="$$PATH:$$PWD/$$(dirname $(execpath @diffutils//:cmp))"
-    export PATH="$$PATH:$$PWD/$$(dirname $(execpath @gnumake))"
-    export PATH="$$PATH:$$PWD/$$(dirname $(execpath @libtool//:libtoolize))"
-    export PATH="$$PATH:$$PWD/$$(dirname $(execpath @m4))"
-
-    SRCDIR="$$(dirname $(execpath configure.ac))"
-    autoreconf -fi -I "$$PWD/$$(dirname $(execpath @libtool//:libtool.m4))" "$$SRCDIR"
-"""
-
-genrule(
-    name = "regen_config",
-    srcs = _REGEN_SRCS,
-    outs = [
-        "src/libsodium/include/sodium/version.h",
-        "src/sodium_config.h",
+configure_headers(
+    name = "sodium_configure",
+    srcs = glob([
+        "**/*.in",
+        "build-aux/*",
+        "m4/*",
+    ]) + [
+        "src/libsodium/sodium/version.c",
     ],
-    cmd = _REGEN_SETUP + """
-        "$$SRCDIR/configure" CC="$(CC)" || (cat config.log && false)
-
-        cp "src/libsodium/include/sodium/version.h" "$(execpath src/libsodium/include/sodium/version.h)"
-        grep '^DEFS = ' Makefile $(execpath src/libsodium/include/sodium/version.h) \\
-          | grep -E -o -- '-D([^ ]|\\\\ )+' \\
-          | sed -e 's/^-D/#define /;s/=/ /;s/\\\\//g' \\
-          > "$(execpath src/sodium_config.h)"
-    """,
-    toolchains = ["@rules_cc//cc:current_cc_toolchain"],
-    tools = _REGEN_TOOLS,
+    outs = {
+        "Makefile": "Makefile",
+        "include/sodium/version.h": "src/libsodium/include/sodium/version.h",
+    },
+    args = autotools_host_args() + select({
+        "@toktok//tools/config:android-armv7": ["--disable-asm"],
+        "@toktok//tools/config:linux-x86_64-filc": ["--disable-asm"],
+        "@toktok//tools/config:linux-x86_64-msan": ["--disable-asm"],
+        "//conditions:default": [],
+    }),
+    c_headers = ["include/sodium/version.h"],
+    configure = "configure",
+    output_groups = {
+        "makefile": ["Makefile"],
+        "version_h": ["include/sodium/version.h"],
+    },
+    output_prefix = "config",
 )
 
-# Mirrors regen_config but passes --disable-asm AND strips the
-# HAVE_*INTRIN_H detection macros from the output. libsodium's SIMD dispatchers
-# gate on those (e.g. poly1305 picks the SSE2 impl when HAVE_EMMINTRIN_H is
-# defined), so dropping them forces the pure-C fallbacks. Used under
-# --config=msan, where the SIMD impls confuse MSan's shadow tracking.
-genrule(
-    name = "regen_config_no_simd",
-    srcs = _REGEN_SRCS,
-    outs = ["src/sodium_config_no_simd.h"],
-    cmd = _REGEN_SETUP + """
-        "$$SRCDIR/configure" CC="$(CC)" --disable-asm || (cat config.log && false)
-
-        grep '^DEFS = ' Makefile \\
-          | grep -E -o -- '-D([^ ]|\\\\ )+' \\
-          | sed -e 's/^-D/#define /;s/=/ /;s/\\\\//g' \\
-          | grep -v -E '^#define HAVE_[A-Z0-9]*INTRIN_H ' \\
-          > "$(execpath src/sodium_config_no_simd.h)"
-    """,
-    toolchains = ["@rules_cc//cc:current_cc_toolchain"],
-    tools = _REGEN_TOOLS,
+makefile_defs_header(
+    name = "config",
+    out = "sodium_config.h",
+    # Under --config=msan, strip HAVE_*INTRIN_H so SIMD dispatchers pick the
+    # pure-C fallbacks (MSan can't track shadow memory across SIMD asm/intrinsics).
+    exclude_regex = select({
+        "@toktok//tools/config:linux-x86_64-filc": ["^HAVE_[A-Z0-9]*INTRIN_H$"],
+        "@toktok//tools/config:linux-x86_64-msan": ["^HAVE_[A-Z0-9]*INTRIN_H$"],
+        # Zig's bundled CRT exposes memset_explicit, which mingw-w64 14.0.0's
+        # libmingwex.a (used by the Rust Windows GNU linker) does not define;
+        # libsodium falls back to Windows SecureZeroMemory when unset.
+        "@toktok//tools/config:windows-x86_64": ["^HAVE_MEMSET_EXPLICIT$"],
+        "//conditions:default": [],
+    }),
+    makefile = ":sodium_configure_makefile",
 )
 
-HEADERS = glob([
-    "src/libsodium/include/**/*.h",
-])
+HEADERS = glob(
+    ["src/libsodium/include/**/*.h"],
+    exclude = ["src/libsodium/include/sodium/version.h"],
+)
 
-genrule(
+copy_file(
+    name = "version_h",
+    src = ":sodium_configure_version_h",
+    out = "src/libsodium/include/sodium/version.h",
+    allow_symlink = True,
+)
+
+filegroup(
     name = "headers",
-    srcs = HEADERS + ["@toktok//third_party/libsodium:version.h"],
-    outs = [hdr[len("src/libsodium/"):] for hdr in HEADERS] + ["include/sodium/version.h"],
-    cmd = "\n".join(["cp $(execpath @toktok//third_party/libsodium:version.h) $(execpath include/sodium/version.h)"] + [
-        "cp $(execpath %s) $(execpath %s)" % (
-            hdr,
-            hdr[len("src/libsodium/"):],
-        )
-        for hdr in HEADERS
-    ]),
+    srcs = HEADERS + [":version_h"],
     visibility = ["//visibility:public"],
 )
 
@@ -107,18 +75,7 @@ SRCS_X86_64 = [
 ]
 
 # Only libsodium's own sources include their headers by bare name ("core.h").
-_ROOT = "external/" + repo_name()
-
-alias(
-    name = "config",
-    actual = select({
-        "@toktok//tools/config:linux-arm64": "@toktok//third_party/libsodium:config/linux-arm64.h",
-        "@toktok//tools/config:linux-x86_64": "@toktok//third_party/libsodium:config/linux-x86_64.h",
-        "@toktok//tools/config:linux-x86_64-msan": "@toktok//third_party/libsodium:config/linux-x86_64-no-simd.h",
-        "@toktok//tools/config:macos-arm64": "@toktok//third_party/libsodium:config/macos-arm64.h",
-        "@toktok//tools/config:windows-x86_64": "@toktok//third_party/libsodium:config/windows-x86_64.h",
-    }),
-)
+_ROOT = package_relative_label(":BUILD.bazel").workspace_root
 
 cc_library(
     name = "libsodium",
@@ -130,29 +87,45 @@ cc_library(
         exclude = SRCS_X86_64,
     ) + select({
         "@toktok//tools/config:arm64": [],
+        "@toktok//tools/config:armv7": [],
         "@toktok//tools/config:linux-x86_64": glob(SRCS_X86_64 + ["src/libsodium/**/*.S"]),
+        "@toktok//tools/config:linux-x86_64-filc": [],
+        "@toktok//tools/config:linux-x86_64-msan": [],
         "@toktok//tools/config:windows-x86_64": glob(SRCS_X86_64),
     }),
     hdrs = [":headers"],
     copts = [
+        "-std=gnu23",
         "-DSODIUM_DLL_EXPORT",
         "-I%s/src/libsodium/include/sodium" % _ROOT,
-        "-I$(BINDIR)/%s/include/sodium" % _ROOT,
+        "-I$(BINDIR)/%s/src/libsodium/include/sodium" % _ROOT,
         "-include $(execpath :config)",
         "-Wno-strict-aliasing",
         "-Wno-unknown-pragmas",
         "-Wno-unused",
     ] + select({
         "@toktok//tools/config:arm64": [],
+        "@toktok//tools/config:armv7": [],
+        "@toktok//tools/config:linux-x86_64-filc": [],
+        "@toktok//tools/config:linux-x86_64-msan": [],
         "@toktok//tools/config:x86_64": [
             "-maes",
             "-mpclmul",
             "-mrdrnd",
             "-mssse3",
         ],
+    }) + select({
+        # Zig's mingw headers fortify memcpy into __memcpy_chk (requiring libssp
+        # which conflicts with mingw-w64 14.0's built-in stack protector).
+        "@toktok//tools/config:windows-x86_64": ["-U_FORTIFY_SOURCE"],
+        "//conditions:default": [],
     }),
     defines = ["SODIUM_STATIC"],
-    strip_include_prefix = "include",
+    linkopts = select({
+        "@toktok//tools/config:windows": ["-ladvapi32"],
+        "//conditions:default": [],
+    }),
+    strip_include_prefix = "src/libsodium/include",
     textual_hdrs = glob(["src/libsodium/**/*.S"]),
     visibility = ["//visibility:public"],
 )

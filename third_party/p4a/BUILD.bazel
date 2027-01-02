@@ -1,0 +1,25 @@
+load("@rules_python//python:defs.bzl", "py_binary")
+load("//third_party/python:build_defs.bzl", "mypy_test")
+
+exports_files([
+    "Service.java.tpl",
+    "build_runtime.py",
+    "defs.bzl",
+    "ic_launcher.xml",
+    "runtime.BUILD",
+    "strings.xml.tpl",
+])
+
+py_binary(
+    name = "stage_android",
+    srcs = ["stage_android.py"],
+    visibility = ["//visibility:public"],
+)
+
+mypy_test(
+    name = "mypy_test",
+    srcs = [
+        "build_runtime.py",
+        "stage_android.py",
+    ],
+)

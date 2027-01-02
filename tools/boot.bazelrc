@@ -18,17 +18,18 @@ build --incompatible_top_level_aspects_require_providers
 # protobuf, since 32.x).
 common --experimental_isolated_extension_usages
 
+build --enable_platform_specific_config
+
 # This project uses a GHC provisioned via nix.
 # We need to use the rules_haskell nix toolchain accordingly:
-build:nix --host_platform=@rules_nixpkgs_core//platforms:host
-run:nix --host_platform=@rules_nixpkgs_core//platforms:host
+build:linux --host_platform=@rules_nixpkgs_core//platforms:host
 
 # Nix provides the CC toolchain; disable auto-detection of the system compiler
 # so toolchain resolution must pick the registered nix-cc.
-build:nix --repo_env=BAZEL_DO_NOT_DETECT_CPP_TOOLCHAIN=1
+build:linux --repo_env=BAZEL_DO_NOT_DETECT_CPP_TOOLCHAIN=1
 
 # Java toolchain.
-build:nix --java_runtime_version=nixpkgs_java
-build:nix --tool_java_runtime_version=nixpkgs_java
-build:nix --java_language_version=11
-build:nix --tool_java_language_version=11
+build:linux --java_runtime_version=nixpkgs_java
+build:linux --tool_java_runtime_version=nixpkgs_java
+build:linux --java_language_version=11
+build:linux --tool_java_language_version=11

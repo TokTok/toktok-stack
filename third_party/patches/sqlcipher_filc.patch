@@ -1,0 +1,30 @@
+Avoid pointer underflow in sqlcipher_mlock/sqlcipher_munlock under Fil-C
+(Linux mlock/munlock page-aligns internally, so ptr - offset is unnecessary
+and steps below the allocation lower bound).
+
+diff --git a/src/sqlcipher.c b/src/sqlcipher.c
+--- a/src/sqlcipher.c
++++ b/src/sqlcipher.c
+@@ -893,6 +893,10 @@ static void sqlcipher_mlock(void *ptr, sqlite_uint64 sz) {
+   int rc;
+   unsigned long pagesize = sysconf(_SC_PAGESIZE);
++#ifdef __FILC__
++  unsigned long offset = 0;
++#else
+   unsigned long offset = (unsigned long) ptr % pagesize;
++#endif
+ 
+   if(ptr == NULL || sz == 0) return;
+ 
+@@ -919,7 +923,11 @@ static void sqlcipher_munlock(void *ptr, sqlite_uint64 sz) {
+ #if defined(__unix__) || defined(__APPLE__)
+   int rc;
++#ifdef __FILC__
++  unsigned long offset = 0;
++#else
+   unsigned long pagesize = sysconf(_SC_PAGESIZE);
+   unsigned long offset = (unsigned long) ptr % pagesize;
++#endif
+ 
+   if(ptr == NULL || sz == 0) return;
+ 

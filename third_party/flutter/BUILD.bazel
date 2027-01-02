@@ -1,0 +1,49 @@
+load("@rules_python//python:defs.bzl", "py_binary", "py_library")
+load("//third_party/python:build_defs.bzl", "mypy_test")
+
+exports_files([
+    "defs.bzl",
+    "deps.BUILD",
+    "fetch_deps.py",
+    "gen_stubs.py",
+])
+
+py_library(
+    name = "project",
+    srcs = ["project.py"],
+    imports = ["."],
+)
+
+py_binary(
+    name = "build_android",
+    srcs = ["build_android.py"],
+    visibility = ["//visibility:public"],
+    deps = [":project"],
+)
+
+py_binary(
+    name = "build_linux",
+    srcs = ["build_linux.py"],
+    visibility = ["//visibility:public"],
+    deps = [":project"],
+)
+
+py_binary(
+    name = "generate",
+    srcs = ["generate.py"],
+    visibility = ["//visibility:public"],
+    deps = [":project"],
+)
+
+mypy_test(
+    name = "mypy_test",
+    srcs = [
+        "build_android.py",
+        "build_linux.py",
+        "fetch_deps.py",
+        "gen_stubs.py",
+        "generate.py",
+        "project.py",
+    ],
+    path = ["third_party/flutter"],
+)

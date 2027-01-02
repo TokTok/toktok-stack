@@ -1,0 +1,11 @@
+--- a/rust/private/utils.bzl
++++ b/rust/private/utils.bzl
+@@ -169,7 +169,7 @@ def get_lib_name_default(lib):
+     # The library name is now everything minus the extension.
+     libname = ".".join(comps[:-1])
+ 
+-    if libname.startswith("lib"):
++    if libname.startswith("lib") and lib.extension != "lib":
+         return libname[3:]
+     else:
+         return libname

@@ -3,8 +3,8 @@ FROM ghcr.io/toktok/bazel:latest
 # Needed for Cirrus CI to work.
 RUN ["mkdir", "/tmp/cirrus-ci-build"]
 
-# Needed by some bazel scripts.
-RUN ["sudo", "ln", "-s", "/bin/sh", "/bin/bash"]
+# Needed by some bazel scripts; -f so it also works when bazel:latest already has /bin/bash.
+RUN ["sudo", "ln", "-sf", "/bin/sh", "/bin/bash"]
 
 # Needed for downloaded pre-compiled binaries like rules_java's `ijar`.
 RUN sudo mkdir -p /lib64 \
@@ -25,14 +25,14 @@ COPY --chown=builder:users tools/boot.bazelrc /src/workspace/.bazelrc
 COPY --chown=builder:users BUILD.bazel MODULE.bazel REPO.bazel ghc.nix go.mod go.sum /src/workspace/
 COPY --chown=builder:users third_party /src/workspace/third_party
 COPY --chown=builder:users tools/config /src/workspace/tools/config
+COPY --chown=builder:users tools/configure /src/workspace/tools/configure
 COPY --chown=builder:users tools/kotlin /src/workspace/tools/kotlin
 COPY --chown=builder:users tools/workspace /src/workspace/tools/workspace
 WORKDIR /src/workspace
 # The msan toolchains build their own libc++ and Python in Nix, which only
 # --config=msan would fetch, so we fetch them here. Likewise the asan and ubsan Pythons
 # and the symbolizer the sanitizers use.
-RUN echo 'build --config=nix' >>.bazelrc \
- && sudo rm -f /nix/var/nix/daemon-socket/socket \
+RUN sudo rm -f /nix/var/nix/daemon-socket/socket \
  && (sudo nix-daemon --daemon >/dev/null 2>&1 &) \
  && for _ in $(seq 1 50); do [ -S /nix/var/nix/daemon-socket/socket ] && break; sleep 0.2; done \
  && export NIX_REMOTE=daemon \

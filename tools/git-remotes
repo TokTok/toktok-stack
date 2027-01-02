@@ -94,6 +94,10 @@ our %REPOS = (
       upstream => 'toktok',
       repo 'iphydf',
    }],
+   'hs-hic' => ['hs-hic', {
+      upstream => 'toktok',
+      repo 'iphydf',
+   }],
    'hs-msgpack-arbitrary' => ['hs-msgpack-arbitrary', {
       upstream => 'toktok',
       repo 'iphydf',
@@ -135,12 +139,13 @@ our %REPOS = (
       upstream => 'toktok',
       repo 'iphydf',
    }],
-   'jvm-toxcore-c' => ['jvm-toxcore-c', {
+   'hs-toxsync' => ['hs-toxsync', {
       upstream => 'toktok',
       repo 'iphydf',
    }],
-   'nix-cache' => ['nix-cache', {
+   'jvm-toxcore-c' => ['jvm-toxcore-c', {
       upstream => 'toktok',
+      repo 'iphydf',
    }],
    'py_toxcore_c' => ['py-toxcore-c', {
       upstream => 'toktok',

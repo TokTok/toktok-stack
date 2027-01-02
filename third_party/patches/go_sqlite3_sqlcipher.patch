@@ -1,0 +1,19 @@
+diff --git a/BUILD.bazel b/BUILD.bazel
+--- a/BUILD.bazel
++++ b/BUILD.bazel
+@@ -30,6 +30,7 @@ go_library(
+         "sqlite3ext.h",
+         "static_mock.go",
+     ],
++    cdeps = ["@@//third_party:sqlcipher"],
+     cgo = True,
+     clinkopts = select({
+         "@io_bazel_rules_go//go/platform:android": [
+@@ -64,6 +65,7 @@ go_library(
+         "-DSQLITE_OMIT_DEPRECATED",
+         "-DSQLITE_THREADSAFE=1",
+         "-DSQLITE_TRACE_SIZE_LIMIT=15",
++        "-DUSE_LIBSQLITE3",
+         "-Wno-deprecated-declarations",
+         "-std=gnu99",
+     ] + select({

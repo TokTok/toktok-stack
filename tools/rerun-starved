@@ -11,11 +11,29 @@ from datetime import timezone
 
 
 @dataclass(frozen=True)
-class RunState:
+class Job:
+    id: str
+    name: str
     status: str
-    starved: list[str]
-    failed: list[str]
-    unsuccessful: list[str]
+    conclusion: str
+    steps: list[str]
+
+    @property
+    def starved(self) -> bool:
+        return self.conclusion == "cancelled" and not self.steps
+
+    @property
+    def failed(self) -> bool:
+        return "failure" in self.steps
+
+
+@dataclass
+class Run:
+    repo: str
+    id: str
+    # If set, start this job again and only look at its workflow.
+    job: str | None
+    started: bool = False
 
 
 def gh(*args: str) -> str:
@@ -49,52 +67,133 @@ def pr_runs(repo: str, pr: str) -> list[str]:
     return [str(run["databaseId"]) for run in runs]
 
 
-def run_state(repo: str, run: str) -> RunState:
+def view_run(run: Run) -> tuple[str, list[Job]]:
     view = json.loads(
-        gh("run", "view", run, "-R", repo, "--json", "status,jobs"))
-    jobs = view["jobs"]
-    return RunState(
-        status=view["status"],
-        starved=[
-            job["name"] for job in jobs
-            if job["conclusion"] == "cancelled" and not job["steps"]
-        ],
-        failed=[
-            job["name"] for job in jobs
-            if any(step["conclusion"] == "failure" for step in job["steps"])
-        ],
-        unsuccessful=[
-            job["name"] for job in jobs
-            if job["conclusion"] not in ("success", "skipped")
-        ],
-    )
+        gh("run", "view", run.id, "-R", run.repo, "--json", "status,jobs"))
+    return view["status"], [
+        Job(
+            id=str(job["databaseId"]),
+            name=job["name"],
+            status=job["status"],
+            conclusion=job["conclusion"],
+            steps=[step["conclusion"] for step in job["steps"]],
+        ) for job in view["jobs"]
+    ]
 
 
-def still_pending(repo: str, run: str) -> bool:
-    state = run_state(repo, run)
-    if state.status != "completed":
+def is_outdated(run: Run) -> bool:
+    """Check for a newer run of the same branch.
+
+    GitHub would cancel that one if we started an older one again.
+    """
+    query = "headBranch,event,workflowDatabaseId"
+    view = json.loads(
+        gh("run", "view", run.id, "-R", run.repo, "--json", query))
+    newest = gh(
+        "run",
+        "list",
+        "-R",
+        run.repo,
+        "--branch",
+        view["headBranch"],
+        "--event",
+        view["event"],
+        "--workflow",
+        str(view["workflowDatabaseId"]),
+        "--limit",
+        "1",
+        "--json",
+        "databaseId",
+        "--jq",
+        ".[].databaseId",
+    ).strip()
+    return newest != run.id
+
+
+def names(jobs: list[Job]) -> str:
+    return ", ".join(job.name for job in jobs)
+
+
+def workflow(job: str) -> str:
+    """Get "ios" for the job "ios / build" of a reusable workflow."""
+    return job.rpartition(" / ")[0] or job
+
+
+def start_job(run: Run, status: str, jobs: list[Job]) -> None:
+    """Start the job again, unless it's already queued or running.
+
+    GitHub refuses this until the run is over. We wait for running jobs, but
+    cancel those that don't have a runner yet.
+    """
+    found = next((job for job in jobs if job.name == run.job), None)
+    if not found:
+        sys.exit(f'run {run.id} has no job "{run.job}", only {names(jobs)}')
+    running = [job for job in jobs if job.status == "in_progress"]
+    waiting = [
+        job for job in jobs if job.status not in ("in_progress", "completed")
+    ]
+    if found.status != "completed":
+        state = found.status.replace("_", " ")
+        log(f"run {run.id}: {run.job} is already {state}")
+        run.started = True
+    elif running:
+        log(f"run {run.id}: waiting for {names(running)}")
+    elif waiting:
+        log(f"run {run.id}: cancelling {names(waiting)}")
+        gh("run", "cancel", run.id, "-R", run.repo)
+    elif status == "completed":
+        log(f"run {run.id}: starting {run.job} again")
+        gh("run", "rerun", "-R", run.repo, "--job", found.id)
+        run.started = True
+
+
+def still_pending(run: Run) -> bool:
+    status, jobs = view_run(run)
+    if run.job and not run.started:
+        # A run has no jobs while it's waiting for an older one to end.
+        if jobs or status == "completed":
+            start_job(run, status, jobs)
         return True
+    if status != "completed":
+        return True
+    if run.job:
+        jobs = [job for job in jobs if workflow(job.name) == workflow(run.job)]
+    if run.started and not run.job and not jobs:
+        log(f"run {run.id}: GitHub couldn't start it, trying again")
+        gh("run", "rerun", run.id, "-R", run.repo, "--failed")
+        return True
+    starved = [job for job in jobs if job.starved]
     # A failed step may have cancelled the run, the waiting jobs with it. It
     # would fail again.
-    if state.starved and not state.failed:
-        log(f"run {run}: never got a runner: {', '.join(state.starved)}; "
-            "re-running failed jobs")
-        gh("run", "rerun", run, "-R", repo, "--failed")
+    if starved and not any(job.failed for job in jobs):
+        if not run.job and is_outdated(run):
+            log(f"run {run.id}: stopping, because there is a newer run")
+            return False
+        log(f"run {run.id}: never got a runner: {names(starved)}; "
+            f"re-running {starved[0].name if run.job else 'failed jobs'}")
+        if run.job:
+            gh("run", "rerun", "-R", run.repo, "--job", starved[0].id)
+        else:
+            gh("run", "rerun", run.id, "-R", run.repo, "--failed")
+            run.started = True
         return True
-    outcome = (f", not successful: {', '.join(state.unsuccessful)}"
-               if state.unsuccessful else "")
-    log(f"run {run}: done{outcome}")
+    unsuccessful = [
+        job for job in jobs if job.conclusion not in ("success", "skipped")
+    ]
+    outcome = f", not successful: {names(unsuccessful)}" if unsuccessful else ""
+    log(f"run {run.id}: done{outcome}")
     return False
 
 
-def poll_run(repo: str, run: str) -> bool:
+def poll_run(run: Run) -> bool:
     """Like still_pending, but a failing gh call only costs this poll."""
     try:
-        return still_pending(repo, run)
+        return still_pending(run)
     except subprocess.CalledProcessError as e:
         command = " ".join(e.cmd[:3])
-        log(f"run {run}: `{command}` failed with exit status {e.returncode}, "
-            f"trying again at the next poll: {e.stderr.strip()}")
+        log(f"run {run.id}: `{command}` failed with exit status "
+            f"{e.returncode}, trying again at the next poll: "
+            f"{e.stderr.strip()}")
         return True
 
 
@@ -111,9 +210,18 @@ def parse_args() -> argparse.Namespace:
                         action="append",
                         default=[],
                         help="all runs on the PR's head commit")
+    parser.add_argument(
+        "--job",
+        metavar="NAME",
+        help="start this job again, even if it succeeded, and "
+        "only look at jobs from the same reusable workflow; "
+        "this cancels other jobs that don't have a runner yet",
+    )
     args = parser.parse_args()
     if not args.runs and not args.pr:
         parser.error("give at least one run-id or --pr")
+    if args.job and (len(args.runs) != 1 or args.pr):
+        parser.error("--job needs exactly one run-id")
     return args
 
 
@@ -123,15 +231,17 @@ def main() -> int:
     poll = float(os.environ.get("RERUN_STARVED_POLL", "120"))
     deadline = time.monotonic() + hours * 3600
 
-    pending = list(args.runs)
+    runs = list(args.runs)
     for pr in args.pr:
-        pending += pr_runs(args.repo, pr)
+        runs += pr_runs(args.repo, pr)
+    pending = [Run(args.repo, run, args.job) for run in runs]
 
     while pending:
         if time.monotonic() >= deadline:
-            log(f"giving up, still pending: {' '.join(pending)}")
+            ids = " ".join(run.id for run in pending)
+            log(f"giving up, still pending: {ids}")
             return 1
-        pending = [run for run in pending if poll_run(args.repo, run)]
+        pending = [run for run in pending if poll_run(run)]
         if pending:
             time.sleep(poll)
 

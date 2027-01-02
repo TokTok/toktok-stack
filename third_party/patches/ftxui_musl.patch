@@ -1,0 +1,10 @@
+--- a/src/ftxui/component/app.cpp
++++ b/src/ftxui/component/app.cpp
+@@ -51,7 +51,6 @@
+ #else
+ #include <fcntl.h>
+ #include <poll.h>
+-#include <sys/poll.h>
+ #include <sys/types.h>
+ #include <termios.h>  // for tcsetattr, termios, tcgetattr, TCSANOW, cc_t, ECHO, ICANON, VMIN, VTIME
+ #include <unistd.h>  // for STDIN_FILENO, STDOUT_FILENO, read

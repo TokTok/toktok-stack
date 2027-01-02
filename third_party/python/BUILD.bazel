@@ -1,1 +1,8 @@
+load(":build_defs.bzl", "mypy_test")
+
 exports_files(["mypy_test.py"])
+
+mypy_test(
+    name = "mypy_test",
+    srcs = ["mypy_test.py"],
+)

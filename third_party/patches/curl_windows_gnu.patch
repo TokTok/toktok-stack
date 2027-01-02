@@ -1,0 +1,79 @@
+--- a/BUILD.bazel
++++ b/BUILD.bazel
+@@ -314,6 +314,14 @@ cc_library(
+     visibility = ["//visibility:private"],
+ )
+ 
++selects.config_setting_group(
++    name = "windows_msvc",
++    match_all = [
++        "@platforms//os:windows",
++        "@rules_cc//cc/compiler:msvc-cl",
++    ],
++)
++
+ cc_library(
+     name = "curl_private",
+     srcs = glob([
+@@ -322,16 +330,7 @@ cc_library(
+         "lib/**/*.h",
+     ]),
+     copts = select({
+-        "@platforms//os:windows": [
+-            "/DBUILDING_LIBCURL",
+-            "/DCURL_DISABLE_LDAP",
+-            "/DUSE_IPV6",
+-            "/DUSE_SCHANNEL",
+-            "/DUSE_WIN32_IDN",
+-            "/DUSE_WINDOWS_SSPI",
+-            "/DWANT_IDN_PROTOTYPES",
+-            "/DWIN32",
+-        ],
++        "@platforms//os:windows": [],
+         "@platforms//os:macos": _BASE_CURL_COPTS,
+         "@platforms//os:openbsd": _BASE_CURL_COPTS + [
+             "-DHAVE_MSG_NOSIGNAL=1",
+@@ -358,7 +357,7 @@ cc_library(
+         "//conditions:default": [],
+     }) + select({
+         "@platforms//os:android": [],
+-        "@platforms//os:windows": [
++        ":windows_msvc": [
+             "-DEFAULTLIB:ws2_32.lib",
+             "-DEFAULTLIB:advapi32.lib",
+             "-DEFAULTLIB:crypt32.lib",
+@@ -367,6 +366,15 @@ cc_library(
+             "-DEFAULTLIB:iphlpapi.lib",
+             "-DEFAULTLIB:secur32.lib",
+         ],
++        "@platforms//os:windows": [
++            "-lws2_32",
++            "-ladvapi32",
++            "-lcrypt32",
++            "-lnormaliz",
++            "-lbcrypt",
++            "-liphlpapi",
++            "-lsecur32",
++        ],
+         "@platforms//os:macos": [
+             "-Wl,-framework,SystemConfiguration",
+         ],
+@@ -376,7 +384,17 @@ cc_library(
+     }),
+     linkstatic = True,
+     local_defines = select({
+-        "@platforms//os:windows": ["CURL_STATICLIB"],
++        "@platforms//os:windows": [
++            "BUILDING_LIBCURL",
++            "CURL_DISABLE_LDAP",
++            "CURL_STATICLIB",
++            "USE_IPV6",
++            "USE_SCHANNEL",
++            "USE_WIN32_IDN",
++            "USE_WINDOWS_SSPI",
++            "WANT_IDN_PROTOTYPES",
++            "WIN32",
++        ],
+         "//conditions:default": [],
+     }) + select({
+         "@platforms//os:macos": [

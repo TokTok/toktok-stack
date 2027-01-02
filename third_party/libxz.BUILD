@@ -19,6 +19,7 @@ cc_library(
         ],
         exclude = [
             "**/*_tablegen.c",
+            "src/liblzma/check/crc_clmul_consts_gen.c",
             "src/liblzma/check/crc*_small.c",
         ],
     ) + ["dummy/config.h"],

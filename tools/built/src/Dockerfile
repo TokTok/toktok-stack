@@ -4,7 +4,7 @@ FROM toxchat/toktok-stack:latest-third_party
 # includes all of the sources of all projects.
 COPY --chown=builder:users . /src/workspace/
 
-RUN echo 'build --config=ci --config=nix' >/src/workspace/.local.bazelrc
+RUN echo 'build --config=ci' >/src/workspace/.local.bazelrc
 
 # Finally, we run another aquery. This will download some more dependencies, but
 # the most expensive ones should already have been downloaded in the third_party

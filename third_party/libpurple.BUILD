@@ -14,6 +14,10 @@ cc_library(
         "include",
         "include/libpurple",
     ],
+    target_compatible_with = [
+        "@platforms//os:linux",
+        "@platforms//cpu:x86_64",
+    ],
     visibility = ["//visibility:public"],
     deps = [
         "@glib",

@@ -8,29 +8,33 @@ filegroup(
             ["*.BUILD"],
             exclude = [
                 "*.out.BUILD",
+                "all_files.BUILD",
                 # TODO
                 "asound.BUILD",
                 "ffmpeg.BUILD",
                 "openal.BUILD",
                 "openssl.BUILD",
                 "sdl2.BUILD",
-                "x264.BUILD",
             ],
         )] + [
             "@com_google_googletest//:gtest",
             "@com_google_googletest//:gtest_main",
+            "@gio_linux",
         ],
         "@toktok//tools/config:windows": [],
+        "//conditions:default": [],
     }),
 )
 
-# The system libraries of Rust crates. Crate repositories see only the main
-# repository, so they link these instead of the Nix repositories.
+# The C libraries of external Go and Rust packages. External repositories see
+# only the main repository, so they link these instead of the other repositories.
 [alias(
     name = lib,
     actual = "@{lib}".format(lib = lib),
     visibility = ["//visibility:public"],
 ) for lib in [
     "asound",
+    "gio_linux",
+    "sqlcipher",
     "wayland",
 ]]

@@ -2,16 +2,8 @@
 exclude:
   - "**/BUILD.*"
   - "**/*.patch"
-  - "third_party/ffmpeg/**/*.[ch]"
   - "third_party/haskell/alex/templates/*.hs"
   - "third_party/haskell/happy/templates/*"
-  - "third_party/libbacktrace/**/*.h"
-  - "third_party/libsodium/**/*.h"
-  - "third_party/libvpx/**/*.h"
-  - "third_party/libvpx/**/*.mk"
-  - "third_party/libzmq/**/*.hpp"
-  - "third_party/ncurses/src/**/*"
-  - "third_party/opus/**/*.h"
 
 restylers:
   - astyle:
@@ -47,5 +39,7 @@ restylers:
   - yapf:
       image: ghcr.io/toktok/restyler-yapf:v0.43.0-1
   - pyment:
+      enabled: false
+  - clazy:
       enabled: false
   - "*"
